@@ -199,18 +199,22 @@ def check_quote_engine(rep: Report, browser, base: str, label: str, **ctx_args) 
 def sent_out(requests: list[str], base: str) -> list[str]:
     """Requests on submit that are anything but the demo fetching its own static files.
     Since 312ad0b the PDF writer is a separate file the demo loads when a quote is asked for."""
-    own = f"GET {base}/demos/quote-engine/assets/"
-    return [r for r in requests if not r.startswith(own)]
+    own = re.compile("^GET " + re.escape(base) + r"/demos/quote-engine/assets/[\w.-]+\.(?:js|css)$")
+    return [r for r in requests if not own.match(r)]     # one file name: no query, fragment or deeper path
 
 
 def check_demo_mode(rep: Report, browser, base: str) -> None:
     """The hosted quote engine is in demo mode: the form says so, the PDF downloads, and submit
     sends nothing: the only request allowed is the demo loading its own PDF writer. The source
     repo's suite has the control that sees a webhook POST."""
-    rep.check("control: a POST, another origin and a path outside the demo all count as sent",
+    rep.check("control: a POST, another origin, a path outside the demo and a query string all count as sent",
               sent_out([f"POST {base}/demos/quote-engine/assets/lead", "GET https://hooks.example/lead",
-                        f"GET {base}/work", f"GET {base}/demos/quote-engine/assets/quotePdf-x.js"], base) ==
-              [f"POST {base}/demos/quote-engine/assets/lead", "GET https://hooks.example/lead", f"GET {base}/work"])
+                        f"GET {base}/work", f"GET {base}/demos/quote-engine/assets/quotePdf-x.js",
+                        f"GET {base}/demos/quote-engine/assets/a.js?email=jordan@example.com",
+                        f"GET {base}/demos/quote-engine/assets/lead/60010"], base) ==
+              [f"POST {base}/demos/quote-engine/assets/lead", "GET https://hooks.example/lead", f"GET {base}/work",
+               f"GET {base}/demos/quote-engine/assets/a.js?email=jordan@example.com",
+               f"GET {base}/demos/quote-engine/assets/lead/60010"])
     ctx = browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True)
     page = ctx.new_page()
     errors, _ = watch(page)
@@ -223,13 +227,13 @@ def check_demo_mode(rep: Report, browser, base: str) -> None:
             rep.check(f"quote engine: the hosted demo{name}", False, "not reached: the demo showed no price")
         ctx.close()
         return
+    requests: list[str] = []
+    page.on("request", lambda r: requests.append(f"{r.method} {r.url}"))     # from here on: opening, typing, submit
     page.locator(f'{QE} [data-action="quote"]').click()
     notice = page.locator(f"{QE} dialog[open]").inner_text()
     for field, value in (("name", "Jordan Rivera"), ("email", "jordan@example.com"),
                          ("phone", "(555) 201-3344"), ("zip", "60010")):
         page.locator(f"{QE} #qb-f-{field}").fill(value)
-    requests: list[str] = []
-    page.on("request", lambda r: requests.append(f"{r.method} {r.url}"))
     with page.expect_download() as dl:
         page.locator(f'{QE} form button[type="submit"]').click()
     page.locator(f"{QE} .qb-success").wait_for(state="visible")
@@ -237,7 +241,7 @@ def check_demo_mode(rep: Report, browser, base: str) -> None:
     rep.check("quote engine: the hosted demo says nothing is sent", "Demo only, nothing you enter is sent anywhere" in notice)
     rep.check("quote engine: the hosted demo's PDF downloads", dl.value.suggested_filename.endswith(".pdf"),
               dl.value.suggested_filename)
-    rep.check("quote engine: submit on the hosted demo sends nothing (it may load its own PDF writer)",
+    rep.check("quote engine: opening the form, typing and submit send nothing (the demo may load its own PDF writer)",
               sent_out(requests, base) == [], str(sent_out(requests, base)[:3]))
     rep.check("quote engine: no console errors through submit", not errors, str(errors[:3]))
     ctx.close()
