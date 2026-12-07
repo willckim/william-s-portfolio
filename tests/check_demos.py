@@ -253,20 +253,22 @@ def check_host_settings(rep: Report, tmp: Path) -> None:
     live = json.loads((ROOT / "demos" / "quote-engine" / "pricing-config.json").read_text(encoding="utf-8"))
     rep.check("quote engine: the published config has the lead gate off", not live.get("leadGate"), str(live.get("leadGate")))
     rep.check("quote engine: the pin records what the build changed for this site",
-              [h.get("unset") for h in MANIFEST.get("quote-engine", {}).get("host_settings", [])] == ["leadGate"],
-              str(MANIFEST.get("quote-engine", {}).get("host_settings")))
+              [h.get("unset") or h.get("set") for h in MANIFEST.get("quote-engine", {}).get("host_settings", [])]
+              == ["leadGate", "companyProfile.address"], str(MANIFEST.get("quote-engine", {}).get("host_settings")))
     demo = build_demos.DEMOS["quote-engine"]
-    gated = json.dumps({"schemaVersion": 1, "leadGate": True, "currency": "USD"}, indent=2) + NL
-    open_ = json.dumps({"schemaVersion": 1, "currency": "USD"}, indent=2) + NL
-    last = json.dumps({"schemaVersion": 1, "leadGate": True}, indent=2) + NL
+    # Each fixture already holds this site's address, so the only setting in play is the gate.
+    here = {"companyProfile": {"address": FICTIONAL}}
+    gated = json.dumps({"schemaVersion": 1, **here, "leadGate": True, "currency": "USD"}, indent=2) + NL
+    open_ = json.dumps({"schemaVersion": 1, **here, "currency": "USD"}, indent=2) + NL
+    last = json.dumps({"schemaVersion": 1, **here, "leadGate": True}, indent=2) + NL
     out = tmp / "host"
     out.mkdir()
     config = out / "pricing-config.json"
     config.write_bytes(gated.encode("utf-8"))
     done = build_demos.host_settings(demo, out)
     rep.check("build script: a gated config loses only the lead gate",
-              config.read_bytes() == open_.encode("utf-8") and [d["unset"] for d in done] == ["leadGate"],
-              config.read_text(encoding="utf-8")[:80])
+              config.read_bytes() == open_.encode("utf-8") and [d.get("unset") for d in done] == ["leadGate"],
+              config.read_text(encoding="utf-8")[-60:])
     config.write_bytes(open_.encode("utf-8"))
     rep.check("build script: an open config is left byte for byte, and nothing is recorded",
               build_demos.host_settings(demo, out) == [] and config.read_bytes() == open_.encode("utf-8"))
@@ -276,6 +278,59 @@ def check_host_settings(rep: Report, tmp: Path) -> None:
         rep.check("build script refuses a config it cannot edit cleanly", False)
     except build_demos.Refused:
         rep.check("build script refuses a config it cannot edit cleanly", True)
+
+
+FICTIONAL = "1840 Lakeview Commons, Suite 210, Exampleville, IL 00000"
+REAL_TOWN = "1840 Lakeview Commons, Suite 210, Barrington, IL 60010"     # what the source repo's sample config says
+
+
+def check_address(rep: Report, tmp: Path) -> None:
+    """The demo's invented contractor must not sit in the owner's real town (brief of 2026-12-06:
+    "a clearly fictional town"). The town's name is this site's choice. The source repo keeps
+    its own sample address, so the build sets this one value and changes nothing else.
+
+    What this does NOT grade: the source repo itself, which still carries the old address."""
+    live = json.loads((ROOT / "demos" / "quote-engine" / "pricing-config.json").read_text(encoding="utf-8"))
+    said = live.get("companyProfile", {}).get("address")
+    rep.check("quote engine: the published config's address is in a clearly fictional town", said == FICTIONAL, str(said))
+    texts = {p: p.read_bytes().decode("utf-8", "replace") for p in sorted((ROOT / "demos").rglob("*"))
+             if p.is_file() and p.suffix.lower() in {".json", ".js", ".html", ".css", ".txt", ".svg"}}
+    hits = [p.relative_to(ROOT).as_posix() for p, t in texts.items() if re.search("barrington", t, re.I)]
+    # Control: the same scan must find a word that is known to be in the built config.
+    sees = [p.name for p, t in texts.items() if "Argon Outdoor Living" in t]
+    rep.check(f"no built demo file names Barrington ({len(texts)} text files read, and the scan can see the config)",
+              not hits and "pricing-config.json" in sees and len(texts) >= 5, f"hits {hits}, control found in {sees}")
+    demo = build_demos.DEMOS["quote-engine"]
+    shape = lambda address: json.dumps({"schemaVersion": 1, "companyProfile": {"name": "Argon Outdoor Living",   # noqa: E731
+                                        "address": address, "licenseNumber": "IL-CONTR-104-0098"}}, indent=2) + NL
+    out = tmp / "address"
+    out.mkdir()
+    config = out / "pricing-config.json"
+    config.write_bytes(shape(REAL_TOWN).encode("utf-8"))
+    done = build_demos.host_settings(demo, out)
+    rep.check("build script: a real-town address becomes the fictional one, and nothing else changes",
+              config.read_bytes() == shape(FICTIONAL).encode("utf-8")
+              and [(d.get("set"), d.get("to")) for d in done] == [("companyProfile.address", FICTIONAL)],
+              config.read_text(encoding="utf-8")[60:180])
+    rep.check("build script: a config already at the fictional address is left byte for byte, and nothing is recorded",
+              build_demos.host_settings(demo, out) == [] and config.read_bytes() == shape(FICTIONAL).encode("utf-8"))
+    for what, text in (("no address", json.dumps({"schemaVersion": 1, "companyProfile": {"name": "Argon Outdoor Living"}}, indent=2) + NL),
+                       ("no company profile", json.dumps({"schemaVersion": 1, "currency": "USD"}, indent=2) + NL)):
+        config.write_bytes(text.encode("utf-8"))
+        try:
+            build_demos.host_settings(demo, out)
+            refused = False
+        except build_demos.Refused:
+            refused = True
+        rep.check(f"build script refuses a config with {what}: a renamed key must not let the source's address through",
+                  refused and config.read_bytes() == text.encode("utf-8"))
+    twice = shape(REAL_TOWN).replace('"licenseNumber"', '"address": ' + json.dumps(REAL_TOWN) + ',' + NL + '    "licenseNumber"')
+    config.write_bytes(twice.encode("utf-8"))
+    try:
+        build_demos.host_settings(demo, out)
+        rep.check("build script refuses an address it cannot set cleanly (the key written twice)", False)
+    except build_demos.Refused:
+        rep.check("build script refuses an address it cannot set cleanly (the key written twice)", True)
 
 
 def check_install(rep: Report, tmp: Path) -> None:
@@ -406,6 +461,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as t:
         check_guards(rep, Path(t))
         check_host_settings(rep, Path(t))
+        check_address(rep, Path(t))
         check_install(rep, Path(t))
     base, server = serve(ProductionHeaders)
     try:

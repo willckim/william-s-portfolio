@@ -17,8 +17,10 @@ stopping at the first refusal:
     6. demos/<name>/ is replaced, and tools/data/demos.json records the source
        commit, test counts, file count, size and a content hash
 
-Between 3 and 4, settings this site does not take are removed from the built config
-(Demo.unset: the Quote Engine's lead gate) and recorded in the pin as host_settings.
+Between 3 and 4, the built config is fitted to this site, and each change is recorded
+in the pin as host_settings: a setting this site does not take is removed (Demo.unset:
+the Quote Engine's lead gate), and a sample value this site must not show is set
+(Demo.put: the invented contractor's address, moved out of a real town).
 
 The source repos are found at QUOTE_ENGINE_DIR and LAKEVIEW_DIR, or beside this
 repo in OneDrive. They must also be on the same commit and still clean after
@@ -60,6 +62,7 @@ class Demo:
     builds: tuple[tuple[str, ...], ...]     # vite builds, {out} and {base} filled in
     drop: tuple[str, ...] = ()              # host files meant for another platform
     unset: tuple[tuple[str, str, str], ...] = ()   # (file, top-level key, why): settings this site does not take
+    put: tuple[tuple[str, str, str, str], ...] = ()  # (file, dotted key, value, why): text values this site sets
 
 
 DEMOS = {
@@ -70,7 +73,10 @@ DEMOS = {
         drop=("_headers",),
         unset=(("pricing-config.json", "leadGate",
                 "the source's default config asks for contact details before showing a price, for prospects. "
-                "This site's demo shows the price and the PDF straight away, and sends nothing."),)),
+                "This site's demo shows the price and the PDF straight away, and sends nothing."),),
+        put=(("pricing-config.json", "companyProfile.address", "1840 Lakeview Commons, Suite 210, Exampleville, IL 00000",
+              "the source's sample contractor is invented, but its sample address named a real town. "
+              "On this site the invented contractor sits in a town that is plainly invented too."),)),
     "lakeview": Demo(
         key="lakeview", env="LAKEVIEW_DIR", folder="apartment-walkthrough-studio", base="/demos/lakeview/",
         builds=(("vite", "build", "--base", "{base}", "--outDir", "{out}", "--emptyOutDir"),)),
@@ -151,10 +157,12 @@ def build(demo: Demo, src: Path, out: Path) -> None:
 
 
 def host_settings(demo: Demo, out: Path) -> list[dict]:
-    """Remove the settings this site does not take from the built config, and say which.
+    """Fit the built config to this site, and say what changed.
 
-    Only the one line goes: the rest of the file must parse to exactly what it was, or the
-    build is refused. A file that never had the key is left byte for byte.
+    unset: only the one line goes. put: only the one text value changes. Either way the
+    rest of the file must parse to exactly what it was, or the build is refused. A file
+    that never had an unset key, or already holds a put value, is left byte for byte.
+    A put key that is missing refuses: a renamed key would let the source's value through.
     """
     applied = []
     for name, key, why in demo.unset:
@@ -172,6 +180,31 @@ def host_settings(demo: Demo, out: Path) -> list[dict]:
             raise Refused(f"{demo.key}: could not remove {key!r} from {name} without changing anything else")
         path.write_bytes(edited.encode("utf-8"))
         applied.append({"file": name, "unset": key, "why": why})
+    for name, dotted, value, why in demo.put:
+        path = out / name
+        text = path.read_bytes().decode("utf-8")
+        before = json.loads(text)
+        *parents, leaf = dotted.split(".")
+        holder = before
+        for k in parents:
+            holder = holder.get(k) if isinstance(holder, dict) else None
+        if not isinstance(holder, dict) or leaf not in holder:
+            # A key the source renamed or dropped: whatever replaced it would ship unseen.
+            raise Refused(f"{demo.key}: {name} has no {dotted!r} to set, so the source has changed shape")
+        if holder[leaf] == value:
+            continue
+        old = holder[leaf]
+        written = re.compile(rf'("{re.escape(leaf)}"\s*:\s*)' + re.escape(json.dumps(old, ensure_ascii=False)))
+        edited, n = written.subn(lambda m: m.group(1) + json.dumps(value, ensure_ascii=False), text)
+        holder[leaf] = value                    # before is now what the file must parse to
+        try:
+            after = json.loads(edited)
+        except json.JSONDecodeError:
+            after = None
+        if not isinstance(old, str) or n != 1 or after != before:
+            raise Refused(f"{demo.key}: could not set {dotted!r} in {name} without changing anything else")
+        path.write_bytes(edited.encode("utf-8"))
+        applied.append({"file": name, "set": dotted, "to": value, "why": why})
     return applied
 
 
@@ -323,7 +356,8 @@ def publish(demo: Demo) -> dict:
                  "tests": {"unit": unit, "browser": browser}}
         if changed:
             entry["host_settings"] = changed
-            print(f"{demo.key}: " + ", ".join(f"{c['unset']} removed from {c['file']}" for c in changed))
+            print(f"{demo.key}: " + ", ".join(f"{c['unset']} removed from {c['file']}" if "unset" in c
+                                              else f"{c['set']} set in {c['file']}" for c in changed))
         if demo.key == "lakeview":
             entry["download_bytes"] = download_bytes(demo, out, tmp)
         files, size, digest = content_hash(out)

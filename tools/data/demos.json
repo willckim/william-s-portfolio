@@ -19,8 +19,8 @@
  },
  "quote-engine": {
   "base": "/demos/quote-engine/",
-  "built_at": "2026-12-06T17:56:04",
-  "bytes": 1717922,
+  "built_at": "2026-12-06T19:28:46",
+  "bytes": 1717924,
   "commit": "312ad0b",
   "commit_date": "2026-10-25",
   "files": 10,
@@ -29,9 +29,15 @@
     "file": "pricing-config.json",
     "unset": "leadGate",
     "why": "the source's default config asks for contact details before showing a price, for prospects. This site's demo shows the price and the PDF straight away, and sends nothing."
+   },
+   {
+    "file": "pricing-config.json",
+    "set": "companyProfile.address",
+    "to": "1840 Lakeview Commons, Suite 210, Exampleville, IL 00000",
+    "why": "the source's sample contractor is invented, but its sample address named a real town. On this site the invented contractor sits in a town that is plainly invented too."
    }
   ],
-  "sha256_16": "6ee57b5f3bcc8f1e",
+  "sha256_16": "e95f6d0f4c0b0b6b",
   "source": "3d-quote-engine",
   "tests": {
    "browser": 95,
