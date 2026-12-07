@@ -17,6 +17,9 @@ stopping at the first refusal:
     6. demos/<name>/ is replaced, and tools/data/demos.json records the source
        commit, test counts, file count, size and a content hash
 
+Between 3 and 4, settings this site does not take are removed from the built config
+(Demo.unset: the Quote Engine's lead gate) and recorded in the pin as host_settings.
+
 The source repos are found at QUOTE_ENGINE_DIR and LAKEVIEW_DIR, or beside this
 repo in OneDrive. They must also be on the same commit and still clean after
 the build, so the pin names exactly what was built.
@@ -30,6 +33,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -55,6 +59,7 @@ class Demo:
     base: str
     builds: tuple[tuple[str, ...], ...]     # vite builds, {out} and {base} filled in
     drop: tuple[str, ...] = ()              # host files meant for another platform
+    unset: tuple[tuple[str, str, str], ...] = ()   # (file, top-level key, why): settings this site does not take
 
 
 DEMOS = {
@@ -62,7 +67,10 @@ DEMOS = {
         key="quote-engine", env="QUOTE_ENGINE_DIR", folder="3d-quote-engine", base="/demos/quote-engine/",
         builds=(("vite", "build", "--base", "{base}", "--outDir", "{out}", "--emptyOutDir"),
                 ("vite", "build", "--config", "vite.embed.config.ts", "--outDir", "{out}")),
-        drop=("_headers",)),
+        drop=("_headers",),
+        unset=(("pricing-config.json", "leadGate",
+                "the source's default config asks for contact details before showing a price, for prospects. "
+                "This site's demo shows the price and the PDF straight away, and sends nothing."),)),
     "lakeview": Demo(
         key="lakeview", env="LAKEVIEW_DIR", folder="apartment-walkthrough-studio", base="/demos/lakeview/",
         builds=(("vite", "build", "--base", "{base}", "--outDir", "{out}", "--emptyOutDir"),)),
@@ -140,6 +148,31 @@ def build(demo: Demo, src: Path, out: Path) -> None:
             raise Refused(f"{src.name}: {' '.join(args[:3])} failed\n{done.stderr.strip()[-800:]}")
     for name in demo.drop:
         (out / name).unlink(missing_ok=True)
+
+
+def host_settings(demo: Demo, out: Path) -> list[dict]:
+    """Remove the settings this site does not take from the built config, and say which.
+
+    Only the one line goes: the rest of the file must parse to exactly what it was, or the
+    build is refused. A file that never had the key is left byte for byte.
+    """
+    applied = []
+    for name, key, why in demo.unset:
+        path = out / name
+        text = path.read_bytes().decode("utf-8")
+        before = json.loads(text)
+        if key not in before:
+            continue
+        edited = re.sub(rf'^[ \t]*"{re.escape(key)}"\s*:\s*(?:true|false|null|"[^"\n]*"|-?[\d.]+),[ \t]*\r?\n', "", text, count=1, flags=re.M)
+        try:
+            after = json.loads(edited)
+        except json.JSONDecodeError:
+            after = None
+        if after != {k: v for k, v in before.items() if k != key}:
+            raise Refused(f"{demo.key}: could not remove {key!r} from {name} without changing anything else")
+        path.write_bytes(edited.encode("utf-8"))
+        applied.append({"file": name, "unset": key, "why": why})
+    return applied
 
 
 def scan(out: Path) -> list[str]:
@@ -241,17 +274,27 @@ def content_hash(out: Path) -> tuple[int, int, str]:
     return len(files), sum(p.stat().st_size for p in files), digest.hexdigest()[:16]
 
 
+def remove(path: Path) -> None:
+    """Delete a folder for certain. OneDrive marks synced folders read-only, and a plain
+    rmtree refuses those: the attribute is cleared and the delete retried."""
+    def writable(func, target, _exc):
+        os.chmod(target, stat.S_IWRITE)
+        func(target)
+    if path.exists():
+        shutil.rmtree(path, onexc=writable)
+
+
 def install(out: Path, dest: Path) -> None:
     """Copy beside the destination first, then swap, so a failed copy never leaves a half demo."""
     staged, old = dest.with_name(dest.name + ".new"), dest.with_name(dest.name + ".old")
     try:
-        shutil.rmtree(staged, ignore_errors=True)
-        shutil.rmtree(old, ignore_errors=True)
+        remove(staged)
+        remove(old)
         shutil.copytree(out, staged)
         if dest.exists():
             dest.rename(old)
         staged.rename(dest)
-        shutil.rmtree(old, ignore_errors=True)
+        remove(old)
     except OSError as e:
         if old.exists() and not dest.exists():
             old.rename(dest)
@@ -269,6 +312,7 @@ def publish(demo: Demo) -> dict:
         print(f"{demo.key}: {unit} unit tests and {browser} browser checks passed")
         out = tmp / "out"
         build(demo, src, out)
+        changed = host_settings(demo, out)
         if clean_head(src) != (commit, date):
             raise Refused(f"{src.name}: the build or tests changed the repo, refusing to pin it")
         problems = scan(out)
@@ -277,6 +321,9 @@ def publish(demo: Demo) -> dict:
         print(f"{demo.key}: scan clean")
         entry = {"source": demo.folder, "commit": commit, "commit_date": date, "base": demo.base,
                  "tests": {"unit": unit, "browser": browser}}
+        if changed:
+            entry["host_settings"] = changed
+            print(f"{demo.key}: " + ", ".join(f"{c['unset']} removed from {c['file']}" for c in changed))
         if demo.key == "lakeview":
             entry["download_bytes"] = download_bytes(demo, out, tmp)
         files, size, digest = content_hash(out)

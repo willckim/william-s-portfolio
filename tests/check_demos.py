@@ -28,6 +28,7 @@ import gzip
 import re
 import http.server
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -48,6 +49,7 @@ import scan_history  # noqa: E402
 MANIFEST = json.loads((ROOT / "tools" / "data" / "demos.json").read_text(encoding="utf-8"))
 GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
 QE, APT = "custom-quote-builder", "apartment-walkthrough-studio"
+NL = chr(10)
 class ProductionHeaders(CleanUrlHandler):
     """The site's clean URLs with the cache header Vercel really sends. The page checks use
     no-store for freshness, and under no-store Chromium intermittently aborts a few of the
@@ -194,15 +196,33 @@ def check_quote_engine(rep: Report, browser, base: str, label: str, **ctx_args) 
     ctx.close()
 
 
+def sent_out(requests: list[str], base: str) -> list[str]:
+    """Requests on submit that are anything but the demo fetching its own static files.
+    Since 312ad0b the PDF writer is a separate file the demo loads when a quote is asked for."""
+    own = f"GET {base}/demos/quote-engine/assets/"
+    return [r for r in requests if not r.startswith(own)]
+
+
 def check_demo_mode(rep: Report, browser, base: str) -> None:
     """The hosted quote engine is in demo mode: the form says so, the PDF downloads, and submit
-    makes no network request. The source repo's suite has the control that sees a webhook POST."""
+    sends nothing: the only request allowed is the demo loading its own PDF writer. The source
+    repo's suite has the control that sees a webhook POST."""
+    rep.check("control: a POST, another origin and a path outside the demo all count as sent",
+              sent_out([f"POST {base}/demos/quote-engine/assets/lead", "GET https://hooks.example/lead",
+                        f"GET {base}/work", f"GET {base}/demos/quote-engine/assets/quotePdf-x.js"], base) ==
+              [f"POST {base}/demos/quote-engine/assets/lead", "GET https://hooks.example/lead", f"GET {base}/work"])
     ctx = browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True)
     page = ctx.new_page()
     errors, _ = watch(page)
     page.goto(f"{base}/demos/quote-engine/")
-    page.wait_for_function(f"() => document.querySelector('{QE}')?.shadowRoot?.querySelector('[data-output=range]')"
-                           "?.textContent.includes('$')", timeout=60_000)
+    priced = settled(page, f"() => document.querySelector('{QE}')?.shadowRoot?.querySelector('[data-output=range]')"
+                           "?.textContent.includes('$')", 60)
+    if not rep.check("quote engine: the hosted demo shows a price without asking for contact details", priced,
+                     "no price after 60 s: is the lead gate on in demos/quote-engine/pricing-config.json?"):
+        for name in ("says nothing is sent", "'s PDF downloads"):
+            rep.check(f"quote engine: the hosted demo{name}", False, "not reached: the demo showed no price")
+        ctx.close()
+        return
     page.locator(f'{QE} [data-action="quote"]').click()
     notice = page.locator(f"{QE} dialog[open]").inner_text()
     for field, value in (("name", "Jordan Rivera"), ("email", "jordan@example.com"),
@@ -217,9 +237,63 @@ def check_demo_mode(rep: Report, browser, base: str) -> None:
     rep.check("quote engine: the hosted demo says nothing is sent", "Demo only, nothing you enter is sent anywhere" in notice)
     rep.check("quote engine: the hosted demo's PDF downloads", dl.value.suggested_filename.endswith(".pdf"),
               dl.value.suggested_filename)
-    rep.check("quote engine: submit on the hosted demo makes no network request", requests == [], str(requests[:3]))
+    rep.check("quote engine: submit on the hosted demo sends nothing (it may load its own PDF writer)",
+              sent_out(requests, base) == [], str(sent_out(requests, base)[:3]))
     rep.check("quote engine: no console errors through submit", not errors, str(errors[:3]))
     ctx.close()
+
+
+def check_host_settings(rep: Report, tmp: Path) -> None:
+    """The source repo's default config turns the lead gate on, for prospects. This site's demo
+    stays open: the build removes that one key and changes nothing else, or refuses."""
+    live = json.loads((ROOT / "demos" / "quote-engine" / "pricing-config.json").read_text(encoding="utf-8"))
+    rep.check("quote engine: the published config has the lead gate off", not live.get("leadGate"), str(live.get("leadGate")))
+    rep.check("quote engine: the pin records what the build changed for this site",
+              [h.get("unset") for h in MANIFEST.get("quote-engine", {}).get("host_settings", [])] == ["leadGate"],
+              str(MANIFEST.get("quote-engine", {}).get("host_settings")))
+    demo = build_demos.DEMOS["quote-engine"]
+    gated = json.dumps({"schemaVersion": 1, "leadGate": True, "currency": "USD"}, indent=2) + NL
+    open_ = json.dumps({"schemaVersion": 1, "currency": "USD"}, indent=2) + NL
+    last = json.dumps({"schemaVersion": 1, "leadGate": True}, indent=2) + NL
+    out = tmp / "host"
+    out.mkdir()
+    config = out / "pricing-config.json"
+    config.write_bytes(gated.encode("utf-8"))
+    done = build_demos.host_settings(demo, out)
+    rep.check("build script: a gated config loses only the lead gate",
+              config.read_bytes() == open_.encode("utf-8") and [d["unset"] for d in done] == ["leadGate"],
+              config.read_text(encoding="utf-8")[:80])
+    config.write_bytes(open_.encode("utf-8"))
+    rep.check("build script: an open config is left byte for byte, and nothing is recorded",
+              build_demos.host_settings(demo, out) == [] and config.read_bytes() == open_.encode("utf-8"))
+    config.write_bytes(last.encode("utf-8"))
+    try:
+        build_demos.host_settings(demo, out)
+        rep.check("build script refuses a config it cannot edit cleanly", False)
+    except build_demos.Refused:
+        rep.check("build script refuses a config it cannot edit cleanly", True)
+
+
+def check_install(rep: Report, tmp: Path) -> None:
+    """OneDrive marks synced folders read-only. A plain delete refuses those, which once left
+    demos/quote-engine.old and .new behind and made every later build fail."""
+    if os.name != "nt":
+        rep.not_run("build script replaces a demo whose folders are read-only", "the read-only folder attribute is Windows only")
+        return
+    out, dest = tmp / "built", tmp / "site" / "demo"
+    (out / "assets").mkdir(parents=True)
+    (out / "assets" / "new.js").write_text("new", encoding="utf-8")
+    for stale in (dest, dest.with_name("demo.new"), dest.with_name("demo.old")):
+        (stale / "assets").mkdir(parents=True)
+        (stale / "assets" / "old.js").write_text("old", encoding="utf-8")
+        subprocess.run(["attrib", "+R", str(stale / "assets")], check=True)
+    try:
+        build_demos.install(out, dest)
+        left = sorted(p.name for p in dest.parent.iterdir())
+        rep.check("build script replaces a demo whose folders are read-only, leaving no staging folder",
+                  left == ["demo"] and [p.name for p in (dest / "assets").iterdir()] == ["new.js"], str(left))
+    except build_demos.Refused as e:
+        rep.check("build script replaces a demo whose folders are read-only, leaving no staging folder", False, str(e)[:160])
 
 
 def settled(page, condition: str, seconds: int) -> bool:
@@ -327,6 +401,8 @@ def main() -> int:
     check_counts(rep)
     with tempfile.TemporaryDirectory() as t:
         check_guards(rep, Path(t))
+        check_host_settings(rep, Path(t))
+        check_install(rep, Path(t))
     base, server = serve(ProductionHeaders)
     try:
         check_control(rep, base)

@@ -19,16 +19,23 @@
  },
  "quote-engine": {
   "base": "/demos/quote-engine/",
-  "built_at": "2026-10-19T19:37:57",
-  "bytes": 2133813,
-  "commit": "b9b1fb4",
-  "commit_date": "2026-10-19",
-  "files": 6,
-  "sha256_16": "a5d28c546039725b",
+  "built_at": "2026-12-06T17:56:04",
+  "bytes": 1717922,
+  "commit": "312ad0b",
+  "commit_date": "2026-10-25",
+  "files": 10,
+  "host_settings": [
+   {
+    "file": "pricing-config.json",
+    "unset": "leadGate",
+    "why": "the source's default config asks for contact details before showing a price, for prospects. This site's demo shows the price and the PDF straight away, and sends nothing."
+   }
+  ],
+  "sha256_16": "6ee57b5f3bcc8f1e",
   "source": "3d-quote-engine",
   "tests": {
-   "browser": 34,
-   "unit": 66
+   "browser": 95,
+   "unit": 93
   }
  }
 }
