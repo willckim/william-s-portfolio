@@ -1,0 +1,77 @@
+{
+ "apartment": {
+  "files": [
+   {
+    "bytes": 1014858,
+    "crf": 32,
+    "file": "assets/reel/apartment.webm"
+   },
+   {
+    "bytes": 832023,
+    "crf": 23,
+    "file": "assets/reel/apartment.mp4"
+   },
+   {
+    "bytes": 41526,
+    "file": "assets/reel/apartment-still-1280.webp"
+   },
+   {
+    "bytes": 15168,
+    "file": "assets/reel/apartment-still-640.webp"
+   }
+  ],
+  "fps": 24,
+  "frames": 142,
+  "source": "demo commit 3b2b8dd"
+ },
+ "forecast": {
+  "files": [
+   {
+    "bytes": 214331,
+    "crf": 32,
+    "file": "assets/reel/forecast.webm"
+   },
+   {
+    "bytes": 141618,
+    "crf": 23,
+    "file": "assets/reel/forecast.mp4"
+   },
+   {
+    "bytes": 59236,
+    "file": "assets/reel/forecast-still-1280.webp"
+   },
+   {
+    "bytes": 21464,
+    "file": "assets/reel/forecast-still-640.webp"
+   }
+  ],
+  "fps": 24,
+  "frames": 142,
+  "source": "the Lab's Construction Forecast panel"
+ },
+ "quote": {
+  "files": [
+   {
+    "bytes": 937062,
+    "crf": 32,
+    "file": "assets/reel/quote.webm"
+   },
+   {
+    "bytes": 1058004,
+    "crf": 23,
+    "file": "assets/reel/quote.mp4"
+   },
+   {
+    "bytes": 23920,
+    "file": "assets/reel/quote-still-1280.webp"
+   },
+   {
+    "bytes": 10626,
+    "file": "assets/reel/quote-still-640.webp"
+   }
+  ],
+  "fps": 24,
+  "frames": 142,
+  "source": "demo commit 312ad0b"
+ }
+}

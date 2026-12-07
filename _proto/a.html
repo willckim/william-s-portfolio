@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <script>(function(){var d=document.documentElement,t=null;try{t=localStorage.getItem("theme")}catch(e){}if(t==="dark"||t==="light")d.setAttribute("data-theme",t);d.setAttribute("data-theme-resolved",t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))})();</script>
+  <title>Prototype A · Showreel · William Kim</title>
+  <meta name="description" content="Homepage prototype A, Showreel. Not the live homepage.">
+  <link rel="preload" as="image" href="/assets/reel/quote-still-1280.webp" imagesrcset="/assets/reel/quote-still-640.webp 640w, /assets/reel/quote-still-1280.webp 1280w" imagesizes="100vw" fetchpriority="high">
+  <link rel="preload" href="/assets/fonts/proto/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/proto/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <!--
+    DESIGN PLAN, direction A: Showreel
+    Palette   magenta #E6007E (the one signature colour), white #FFFFFF, black #000000,
+              plum #24062B (the dark-mode ground, a colour and not an off-black).
+              The reel itself supplies every other colour on the page.
+    Type      Big Shoulders Display 800 to 900, upper case, the face drawn for Chicago's
+              street signs. Geist 400 to 700 for anything read at text size.
+    Layout    The first screen is the work, moving, edge to edge. The headline sits on the
+              film at the bottom left. A three-part reel index runs along the bottom edge and
+              doubles as the progress bar and the way to jump between loops.
+    Rule      Nothing on the first screen competes with the film. Magenta appears there only
+              as the progress line, then takes a full band below for the results.
+  -->
+  <style>
+    @font-face { font-family: "Big Shoulders Display"; font-weight: 600 900; font-display: swap; src: url(/assets/fonts/proto/big-shoulders-display.woff2) format("woff2"); }
+    @font-face { font-family: "Geist"; font-weight: 400 700; font-display: swap; src: url(/assets/fonts/proto/geist.woff2) format("woff2"); }
+
+    :root {
+      --magenta: #E6007E; --on-magenta: #FFFFFF;
+      --page: #FFFFFF; --ink: #000000; --soft: #4B4450; --rule: #000000;
+      --display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+      --text: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --gut: clamp(20px, 3.6vw, 56px);
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --magenta: #FF2E93; --on-magenta: #24062B; --page: #24062B; --ink: #FFFFFF; --soft: #D9C7DE; --rule: #FFFFFF; color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --magenta: #FF2E93; --on-magenta: #24062B; --page: #24062B; --ink: #FFFFFF; --soft: #D9C7DE; --rule: #FFFFFF; color-scheme: dark; }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: var(--page); color: var(--ink); font: 400 18px/1.5 var(--text); }
+    img, video { display: block; }
+    a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+    :focus-visible { outline: 3px solid var(--magenta); outline-offset: 3px; }
+    .reel :focus-visible { outline-color: #FFFFFF; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .skip { position: absolute; left: -999px; top: 10px; z-index: 20; background: #000; color: #fff; padding: 10px 14px; }
+    .skip:focus { left: 10px; }
+
+    /* ---- the reel ---- */
+    .reel { position: relative; min-height: 100vh; min-height: 100svh; background: #000; color: #fff; display: flex; flex-direction: column; overflow: hidden; }
+    .screen { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+    .screen.on { opacity: 1; visibility: visible; }
+    .screen img, .screen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .reel::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+                   background: linear-gradient(to bottom, rgba(0,0,0,.66) 0, rgba(0,0,0,.2) 24%, rgba(0,0,0,.2) 36%, rgba(0,0,0,.9) 100%); }
+    .reel > * { position: relative; z-index: 1; }
+    .reel > .screen { position: absolute; z-index: 0; }
+
+    .top { display: flex; align-items: center; gap: 10px 26px; min-height: 80px; padding: 0 var(--gut); flex-wrap: wrap; }
+    .name { font: 800 26px/1 var(--display); letter-spacing: .01em; text-transform: uppercase; text-decoration: none; margin-right: auto; }
+    .nav { display: flex; flex-wrap: wrap; gap: 4px 22px; list-style: none; margin: 0; padding: 0; font-weight: 500; font-size: 16px; }
+    .nav a { text-decoration: none; padding: 6px 0; border-bottom: 2px solid transparent; }
+    .nav a:hover { border-bottom-color: #fff; }
+    .theme-btn { appearance: none; background: none; border: 2px solid currentColor; color: inherit; width: 40px; height: 40px; padding: 0; cursor: pointer; display: grid; place-items: center; }
+    .theme-btn svg { width: 20px; height: 20px; }
+    .theme-btn .moon { display: none; }
+    [data-theme-resolved="dark"] .theme-btn .sun { display: none; }
+    [data-theme-resolved="dark"] .theme-btn .moon { display: block; }
+
+    .billing { margin-top: auto; padding: 0 var(--gut) clamp(22px, 3.4vh, 40px); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px 40px; align-items: end; }
+    h1 { font: 900 clamp(58px, 10.4vw, 196px)/.82 var(--display); text-transform: uppercase; letter-spacing: -.005em; margin: 0; max-width: 9.5em; text-wrap: balance; }
+    .role { margin: 18px 0 0; font-size: clamp(17px, 1.4vw, 21px); line-height: 1.4; max-width: 34em; }
+    .showing { text-align: right; padding-bottom: 6px; }
+    .showing a { display: inline-block; font: 600 17px/1 var(--text); padding: 16px 22px; background: #fff; color: #000; text-decoration: none; white-space: nowrap; }
+    .showing a:hover { background: var(--magenta); color: var(--on-magenta); }
+
+    .index { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 0 14px; padding: 0 var(--gut) clamp(16px, 2.4vh, 26px); align-items: start; }
+    .index button { appearance: none; background: none; border: 0; color: inherit; cursor: pointer; text-align: left; padding: 0; font: inherit; }
+    .cut { display: block; width: 100%; padding: 0 0 6px; opacity: .72; }
+    .cut[aria-pressed="true"] { opacity: 1; }
+    .cut .bar { display: block; height: 5px; background: rgba(255,255,255,.34); margin-bottom: 12px; overflow: hidden; }
+    .cut .bar i { display: block; height: 100%; width: 100%; background: var(--magenta); transform: scaleX(0); transform-origin: left; }
+    .cut[aria-pressed="true"] .bar i { transform: scaleX(var(--p, 1)); }
+    .cut b { display: block; font: 800 clamp(18px, 1.9vw, 30px)/1 var(--display); text-transform: uppercase; letter-spacing: .01em; }
+    .cut .desc { display: block; margin-top: 6px; font-size: 15px; line-height: 1.35; max-width: 26em; }
+    .hold { width: 44px; height: 44px; border: 2px solid #fff !important; display: grid; place-items: center; margin-top: 17px; }
+    .hold svg { width: 16px; height: 16px; fill: #fff; }
+    .hold .play, .hold[aria-pressed="true"] .pause { display: none; }
+    .hold[aria-pressed="true"] .play { display: block; }
+    .stills .hold { display: none; }
+
+    /* ---- the results: one magenta band, set as a sentence ---- */
+    .proof { background: var(--magenta); color: var(--on-magenta); padding: clamp(44px, 7vw, 112px) var(--gut); }
+    .proof p { font: 800 clamp(38px, 6vw, 112px)/1 var(--display); text-transform: uppercase; margin: 0; max-width: 15em; }
+    .proof a { text-decoration-thickness: .05em; text-underline-offset: .07em; text-decoration-skip-ink: none; }
+    .proof .src { font: 500 17px/1.4 var(--text); text-transform: none; margin-top: 26px; max-width: 40em; }
+    .proof .src a { text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+    .close { padding: clamp(44px, 7vw, 104px) var(--gut) 0; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(24px, 5vw, 80px); align-items: end; }
+    .close h2 { font: 900 clamp(34px, 5vw, 88px)/.88 var(--display); text-transform: uppercase; margin: 0; }
+    .close .reach { margin: 24px 0 0; display: flex; flex-wrap: wrap; gap: 8px 24px; font-weight: 600; }
+    .close ul { list-style: none; margin: 0; padding: 0; }
+    .close li { padding: 12px 0; border-top: 2px solid var(--rule); display: flex; justify-content: space-between; gap: 16px; }
+    .close li span { color: var(--soft); text-align: right; }
+    .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: clamp(36px, 5vw, 64px) var(--gut) 30px; font-size: 15px; color: var(--soft); }
+
+    @media (max-width: 860px) {
+      .name { margin-right: 0; flex-basis: 100%; padding-top: 16px; }
+      .top { padding-bottom: 8px; }
+      .theme-btn { position: absolute; right: var(--gut); top: 10px; }
+      .billing { grid-template-columns: 1fr; }
+      h1 { font-size: clamp(44px, 15.2vw, 150px); }
+      .showing { text-align: left; }
+      .index { gap: 0 8px; }
+      .cut .desc { display: none; }
+      .cut b { font-size: 16px; }
+      .hold { width: 40px; height: 40px; }
+      .close { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .screen { transition: opacity .5s linear, visibility 0s .5s; }
+      .screen.on { transition: opacity .5s linear; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="reel" data-reel>
+    <div class="screen on" data-cut="quote">
+      <img src="/assets/reel/quote-still-1280.webp" srcset="/assets/reel/quote-still-640.webp 640w, /assets/reel/quote-still-1280.webp 1280w" sizes="100vw" width="1280" height="720" alt="" fetchpriority="high">
+      <video muted playsinline preload="none" aria-hidden="true" tabindex="-1" poster="/assets/reel/quote-still-1280.webp"><source data-src="/assets/reel/quote.webm" type="video/webm"><source data-src="/assets/reel/quote.mp4" type="video/mp4"></video>
+    </div>
+    <div class="screen" data-cut="apartment">
+      <img src="/assets/reel/apartment-still-1280.webp" srcset="/assets/reel/apartment-still-640.webp 640w, /assets/reel/apartment-still-1280.webp 1280w" sizes="100vw" width="1280" height="720" alt="" loading="lazy">
+      <video muted playsinline preload="none" aria-hidden="true" tabindex="-1" poster="/assets/reel/apartment-still-1280.webp"><source data-src="/assets/reel/apartment.webm" type="video/webm"><source data-src="/assets/reel/apartment.mp4" type="video/mp4"></video>
+    </div>
+    <div class="screen" data-cut="forecast">
+      <img src="/assets/reel/forecast-still-1280.webp" srcset="/assets/reel/forecast-still-640.webp 640w, /assets/reel/forecast-still-1280.webp 1280w" sizes="100vw" width="1280" height="720" alt="" loading="lazy">
+      <video muted playsinline preload="none" aria-hidden="true" tabindex="-1" poster="/assets/reel/forecast-still-1280.webp"><source data-src="/assets/reel/forecast.webm" type="video/webm"><source data-src="/assets/reel/forecast.mp4" type="video/mp4"></video>
+    </div>
+
+    <div class="top">
+      <a class="name" href="/">William Kim</a>
+      <nav aria-label="Primary">
+        <ul class="nav">
+          <li><a href="/work">Work</a></li>
+          <li><a href="/demos">Demos</a></li>
+          <li><a href="/lab">Lab</a></li>
+          <li><a href="/about">About</a></li>
+          <li><a href="/contact">Contact</a></li>
+          <li><a href="/quick">Quick view</a></li>
+        </ul>
+      </nav>
+      <button class="theme-btn" type="button" data-theme-toggle aria-pressed="false"><span class="sr-only">Dark theme</span><svg class="sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+    </div>
+
+    <div class="billing">
+      <div>
+        <h1 id="main" tabindex="-1">Finance and engineering, in one person.</h1>
+        <p class="role">William Kim. CRM Developer, IT, at Ortho Molecular Products. Everything playing behind this line is something I built, and you can open it.</p>
+      </div>
+      <p class="showing"><a href="/work/quote-engine" data-open>Open the Quote Engine</a></p>
+    </div>
+
+    <div class="index" role="group" aria-label="Reel">
+      <button class="cut" type="button" aria-pressed="true" data-go="quote" data-href="/work/quote-engine" data-label="Open the Quote Engine"><span class="bar"><i></i></span><b>3D Quote Engine</b><span class="desc">A 3D configurator and instant quote tool that contractors embed with a 2-line snippet.</span></button>
+      <button class="cut" type="button" aria-pressed="false" data-go="apartment" data-href="/work/apartment-studio" data-label="Open the Apartment Studio"><span class="bar"><i></i></span><b>Apartment Studio</b><span class="desc">A floor plan turned into a 3D apartment you can walk through first-person.</span></button>
+      <button class="cut" type="button" aria-pressed="false" data-go="forecast" data-href="/lab#construction" data-label="Open the Construction Forecast"><span class="bar"><i></i></span><b>Construction Forecast</b><span class="desc">A backtested forecast of U.S. construction spending, with a scenario model.</span></button>
+      <button class="hold" type="button" aria-pressed="false" data-hold><span class="sr-only">Pause the reel</span><svg class="pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg><svg class="play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="proof" aria-label="Results">
+      <p>Expense review went from <a href="/work/concur">12 hours to 10 minutes</a>, with a 95–97% exact match to human reviewers. The royalty check went from <a href="/work/royalty">~30 minutes to ~10</a>.</p>
+      <p class="src">Three production systems in use by the accounting team at a $200M manufacturer. Each one has a case study on the <a href="/work">Work page</a>.</p>
+    </section>
+
+    <section class="close" aria-labelledby="close-h">
+      <div>
+        <h2 id="close-h">Happy to talk about CRM, financial systems, and applied AI work.</h2>
+        <p class="reach"><a href="/contact">Contact</a><a href="https://www.linkedin.com/in/william-c-kim/">LinkedIn</a><a href="https://github.com/willckim">GitHub</a><a href="/resume.pdf">Résumé (PDF)</a></p>
+      </div>
+      <ul aria-label="Now">
+        <li><b>CPA exams</b><span>January 2027</span></li>
+        <li><b>One Website Project</b><span>In progress through 2027</span></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>© 2026 William Kim</span>
+    <span>Prototype A. Not the live homepage.</span>
+  </footer>
+
+  <script>
+    (function () {
+      var d = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)"), tb = document.querySelector("[data-theme-toggle]");
+      function now() { return d.getAttribute("data-theme") || (mq.matches ? "dark" : "light"); }
+      function sync() { d.setAttribute("data-theme-resolved", now()); tb.setAttribute("aria-pressed", now() === "dark" ? "true" : "false"); }
+      tb.addEventListener("click", function () {
+        var next = now() === "dark" ? "light" : "dark";
+        d.setAttribute("data-theme", next);
+        try { localStorage.setItem("theme", next); } catch (e) { /* applied, not remembered */ }
+        sync();
+      });
+      mq.addEventListener("change", function () { if (!d.getAttribute("data-theme")) sync(); });
+      sync();
+
+      // The reel. Stills are in the HTML. A film is fetched only when its cut comes up, and
+      // only after the page has loaded. It stops offscreen and on pause. With reduced motion
+      // on, or when film cannot load or play, the reel is stills and has no pause button.
+      var reel = document.querySelector("[data-reel]");
+      var cuts = [].slice.call(reel.querySelectorAll("[data-go]"));
+      var open = reel.querySelector("[data-open]"), hold = reel.querySelector("[data-hold]");
+      var still = matchMedia("(prefers-reduced-motion: reduce)");
+      var at = 0, held = false, seen = true, pageLoaded = false, broken = false, ready = [];
+      function stills() { return still.matches || broken; }
+      function screen(i) { return reel.querySelector('[data-cut="' + cuts[i].dataset.go + '"]'); }
+      function film(i) { return screen(i).querySelector("video"); }
+      function giveUp() { if (!broken) { broken = true; mode(); } }
+      function prep(i) {
+        if (ready[i]) return;
+        ready[i] = true;
+        var v = film(i), c = cuts[i], sources = [].slice.call(v.querySelectorAll("source")), failed = 0;
+        sources.forEach(function (s) {
+          s.addEventListener("error", function () { if (++failed === sources.length) giveUp(); });
+          s.src = s.dataset.src;
+        });
+        v.addEventListener("error", giveUp);
+        v.addEventListener("timeupdate", function () { if (i === at && v.duration) c.style.setProperty("--p", (v.currentTime / v.duration).toFixed(3)); });
+        v.addEventListener("ended", function () { if (i === at) show((at + 1) % cuts.length, true); });
+        v.load();
+      }
+      function run() {
+        cuts.forEach(function (c, i) { if (i !== at) film(i).pause(); });
+        if (!pageLoaded || held || !seen || stills()) { film(at).pause(); return; }
+        prep(at);
+        var p = film(at).play();
+        if (p && p.catch) p.catch(function (e) { if (e && (e.name === "NotAllowedError" || e.name === "NotSupportedError")) giveUp(); });
+      }
+      function show(i, restart) {
+        at = i;
+        cuts.forEach(function (c, k) {
+          c.setAttribute("aria-pressed", k === i ? "true" : "false");
+          screen(k).classList.toggle("on", k === i);
+          c.style.setProperty("--p", stills() ? 1 : 0);
+        });
+        open.href = cuts[i].dataset.href;
+        open.textContent = cuts[i].dataset.label;
+        if (restart && ready[i]) { try { film(i).currentTime = 0; } catch (e) { /* not seekable yet */ } }
+        run();
+      }
+      function mode() { reel.classList.toggle("stills", stills()); show(at, false); }
+      cuts.forEach(function (c, i) { c.addEventListener("click", function () { show(i, true); }); });
+      hold.addEventListener("click", function () {
+        held = !held;
+        hold.setAttribute("aria-pressed", held ? "true" : "false");     // pressed means paused
+        run();
+      });
+      if ("IntersectionObserver" in window) {
+        new IntersectionObserver(function (es) { seen = es[0].isIntersecting; run(); }, { threshold: 0.15 }).observe(reel);
+      }
+      still.addEventListener("change", mode);
+      mode();
+      function loaded() { pageLoaded = true; run(); }
+      if (document.readyState === "complete") loaded(); else window.addEventListener("load", loaded);
+    })();
+  </script>
+</body>
+</html>

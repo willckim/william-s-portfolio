@@ -116,8 +116,17 @@ deployed on Vercel with clean URLs. Not deployed: this file, `tools/`, `tests/`,
       once and sends nothing. The build's delete step now clears OneDrive's read-only folder attribute, which
       had left demos/quote-engine.old and .new behind. check_demos: the gate, the install and a narrower
       "sends nothing" row (the demo may load its own PDF writer), each seen failing first. Posters not re-shot.
-- [ ] Step 2, branch `redesign`: three homepage prototypes at /_proto/a, /_proto/b, /_proto/c (noindex, not in
-      the sitemap or nav), screenshots on desktop and phone in light and dark, then stop for a pick
+- [x] Step 2, branch `redesign`: three homepage prototypes at /_proto/a, /_proto/b, /_proto/c (noindex, not in
+      the sitemap, nav or palette, left out of the site-wide checks by sitekit). Each file opens with its
+      design plan. A Showreel: magenta, Big Shoulders Display and Geist. B What's broken?: hazard yellow,
+      Bricolage Grotesque and Instrument Sans, a CSS 3D build per problem. C Bold editorial: cobalt, Fraunces
+      and Hanken Grotesk, photo slot (no assets/me.jpg yet). Fonts are OFL subsets in assets/fonts/proto/.
+  - [x] tools/reel.py: three loops in assets/reel/ (WebM, MP4, stills), each 1.5 MB or less, from the pinned
+        demos and the Lab. The forecast cut is shot in dark so white type reads over it.
+  - [x] tests/check_proto.py (seen failing before the files existed) and tests/shoot_proto.py: twelve shots
+        plus index.html in tests/shots/proto/ (git-ignored)
+  - [ ] Owner picks A, B or C. Nothing further is built until then. Known rough edges to fix in the pick:
+        the apartment loop shows the studio's side panel, and the forecast loop is text-heavy at the top.
 - [ ] Step 3: build the picked direction across Home, Work, Demos, Lab, About and Contact
 
 ## Decided (2026-10-05)
