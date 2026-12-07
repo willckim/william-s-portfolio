@@ -22,8 +22,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(os.environ.get("SITE_ROOT") or Path(__file__).resolve().parent.parent).resolve()
-# _proto holds homepage drafts for a pick: tests/check_proto.py owns them, the site-wide checks do not.
-EXCLUDED_DIRS = {"_archive", "_proto", "tests", "tools", "demos", ".git", ".claude", "node_modules"}
+EXCLUDED_DIRS = {"_archive", "tests", "tools", "demos", ".git", ".claude", "node_modules"}
 
 
 def site_pages() -> list[str]:
