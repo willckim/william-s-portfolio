@@ -129,7 +129,7 @@
       { tab: "home", kind: "region", advance: "next",
         target: [{ by: "css", value: ".hero .copy h1" }],
         title: "Who I am, in one line",
-        body: "I close the books, then build the systems that close them faster.",
+        body: "I closed the books, then built the systems that close them faster. Now I build CRM tools.",
         targetName: "the headline", instruction: "Find the headline at the top of Home" },
       { tab: "home", kind: "region", advance: "next",
         target: [{ by: "css", value: '#story .chapter[data-stage="2"] .ch-card' }],

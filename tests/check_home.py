@@ -14,6 +14,15 @@ launch date is a copy rule in check_copy). About says the VP of Accounting selec
 William to lead the team's automation work.
 
 Every expected value here is copied from the brief of 2026-10-20, not read off the pages.
+
+Role (brief of 2026-12-06): CRM Developer, IT, November 2026 to present, and before that
+Staff Accountant, March 2026 to November 2026. Graded where the brief names it: Home's
+title, description, Open Graph tags and hero, About, Work (with its two CRM items),
+/quick and the command palette. Home carries no quantum or Grover material (the Lab
+still does, which is also the control that the pattern can see it), and the Contact
+line reads as briefed on Contact and on Home. These values are copied from that brief.
+What this does NOT grade: whether the brief's facts are true. The résumé is the only
+second source, and it is a PDF this check does not read.
 """
 
 from __future__ import annotations
@@ -25,7 +34,8 @@ import urllib.request
 
 from playwright.sync_api import sync_playwright
 
-from sitekit import Report, serve
+from check_copy import TextOf, page_file
+from sitekit import Report, serve, site_pages
 
 CARDS = [("Construction Forecast", "/lab#construction"), ("3D Quote Engine", "/work/quote-engine"),
          ("Apartment Walkthrough Studio", "/work/apartment-studio")]
@@ -38,6 +48,17 @@ ONE_WEBSITE = {"/": ".now", "/about": "main", "/work": '.ix-row[data-preview="co
                "/work/consolidation": "main", "/quick": 'li:has(a[href="/work/consolidation"])'}
 SELECTED = "the VP of Accounting selected me to lead the team's automation work"
 DEMO_CODE = re.compile(r"/demos/|\.(?:glb|gltf|hdr|ktx2|exr)(?:\?|$)|jspdf|quote-builder", re.I)
+ROLE = "CRM Developer, IT"
+ROLE_SINCE = "November 2026 to present"
+BEFORE = "March 2026 to November 2026"
+CRM_ITEMS = [("Trade Show Lead Import Tool", "In use"), ("Rep Offboarding Flow", "Built and tested")]
+TALK = "Happy to talk about CRM, financial systems, and applied AI work"
+OLD_TALK = "Open to finance systems, solutions, and applied AI roles"
+QUANTUM = re.compile(r"quantum|grover|qiskit|mosca|sixteen (?:states|bars)", re.I)
+HEAD_TAGS = """() => ({ title: document.title,
+    description: document.querySelector('meta[name=description]')?.content || '',
+    ogTitle: document.querySelector('meta[property="og:title"]')?.content || '',
+    ogDescription: document.querySelector('meta[property="og:description"]')?.content || '' })"""
 PHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True}
 
 
@@ -130,8 +151,113 @@ def check_now(rep: Report, browser, base: str) -> None:
     page.close()
 
 
+def squash(text: str | None) -> str:
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
+def static_text(url: str) -> str:
+    """What the file itself says: visible text plus title, alt, aria-label and description."""
+    parser = TextOf()
+    parser.feed(page_file(url).read_text(encoding="utf-8"))
+    return squash(" ".join(parser.parts))
+
+
+def check_role(rep: Report, browser, base: str) -> None:
+    page = browser.new_page()
+    page.goto(base + "/", wait_until="domcontentloaded")
+    head = page.evaluate(HEAD_TAGS)
+    for tag in ("title", "description", "ogTitle", "ogDescription"):
+        rep.check(f"Home {tag}: says CRM Developer", "CRM Developer" in head[tag], head[tag][:90])
+    first = page.locator(".hero .status span").first
+    rep.check("Home hero: the first status line is the current title",
+              first.count() == 1 and squash(first.text_content()) == ROLE, squash(first.text_content()) if first.count() else "no status line")
+    pages = site_pages()
+    stale = []
+    for url in pages:
+        page.goto(base + url, wait_until="domcontentloaded")
+        for tag, value in page.evaluate(HEAD_TAGS).items():
+            if "Staff Accountant" in value and "CRM Developer" not in value:
+                stale.append(f"{url} {tag}")
+    rep.check(f"all {len(pages)} pages: no title, description or Open Graph tag gives Staff Accountant as the role",
+              len(pages) >= 11 and not stale, str(stale))
+
+    page.goto(base + "/about", wait_until="domcontentloaded")
+    about = squash(page.locator("main").text_content())
+    rep.check("/about: CRM Developer now, Staff Accountant from March 2026 to November 2026",
+              "I am a CRM Developer" in about and BEFORE in about and "am a Staff Accountant" not in about, about[:120])
+    when = page.eval_on_selector_all(".timeline li", """ls => ls.map(l => [l.querySelector('.when').textContent.trim(),
+        l.querySelector('strong').textContent.trim()])""")
+    rep.check("/about timeline: the CRM Developer role starts Nov 2026, the Staff Accountant role ends then",
+              ["Nov 2026", "CRM Developer, IT, Ortho Molecular Products"] in when
+              and any(w == "Mar to Nov 2026" and t.startswith("Staff Accountant") for w, t in when), str(when))
+
+    page.goto(base + "/work", wait_until="domcontentloaded")
+    ortho = squash(page.locator("#ortho").text_content())
+    rep.check("/work: both roles with their dates", all(x in ortho for x in (ROLE, ROLE_SINCE, BEFORE))
+              and "to present" not in ortho.replace(ROLE_SINCE, ""), ortho[:160])
+    items = page.eval_on_selector_all("#ortho .crm > li", """ls => ls.map(l => [l.querySelector('h3')?.textContent.trim(),
+        l.querySelector('.crm-kind')?.textContent.trim()])""")
+    rep.check("/work: the CRM Developer section has the two briefed items and their status",
+              [tuple(i) for i in items] == CRM_ITEMS, str(items))
+    rep.check("/work: the CRM section comes before the Staff Accountant projects", page.evaluate(
+        """() => { const c = document.querySelector('#ortho .crm'), ix = document.querySelector('#ortho .ix');
+        return !!c && !!ix && !!(c.compareDocumentPosition(ix) & Node.DOCUMENT_POSITION_FOLLOWING); }"""))
+
+    page.goto(base + "/quick", wait_until="domcontentloaded")
+    status_line = squash(page.locator(".status").first.text_content())
+    quick = squash(page.locator("main").text_content())
+    rep.check("/quick: the status line opens with the current title", status_line.startswith(ROLE + "."), status_line[:80])
+    rep.check("/quick: both CRM items and both role dates", all(name in quick for name, _ in CRM_ITEMS)
+              and ROLE_SINCE in quick and BEFORE in quick, quick[:120])
+
+    page.goto(base + "/", wait_until="networkidle")
+    page.keyboard.press("Control+k")
+    page.wait_for_selector("dialog.palette[open]")
+    page.keyboard.type("crm developer")
+    urls = page.eval_on_selector_all("dialog.palette [role=option]", "os => os.map(o => o.dataset.url)")
+    rep.check("command palette: searching the current title finds Work and About", {"/work", "/about"} <= set(urls), str(urls))
+    page.close()
+
+
+def check_no_quantum(rep: Report, browser, base: str) -> None:
+    lab = static_text("/lab")
+    rep.check("control: the pattern sees the quantum and Grover material in the Lab, where it stays",
+              len(QUANTUM.findall(lab)) >= 5 and all(f'id="{i}"' in page_file("/lab").read_text(encoding="utf-8")
+                                                     for i in ("grover", "quantum", "pqc", "mosca")))
+    found = QUANTUM.findall(static_text("/"))
+    rep.check("Home, the file: no quantum or Grover material", not found, str(found[:4]))
+    scene = (page_file("/").parent / "assets" / "hero" / "scene.js").read_text(encoding="utf-8")
+    rep.check("Home, the hero scene: no Grover stage", not re.search(r"grover", scene, re.I))
+    ctx, page, _, _ = open_home(browser, {"viewport": {"width": 1280, "height": 900}})
+    page.goto(base + "/", wait_until="networkidle")
+    page.evaluate("window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })")
+    page.wait_for_timeout(600)
+    shown = page.evaluate("""() => [document.body.innerText, ...[...document.querySelectorAll('[aria-label], [alt], [title]')]
+        .map(e => [e.getAttribute('aria-label'), e.getAttribute('alt'), e.getAttribute('title')].join(' '))].join(' ')""")
+    found = QUANTUM.findall(shown)
+    rep.check("Home, rendered: no quantum or Grover material", len(shown) > 500 and not found, str(found[:4]))
+    lab_links = page.eval_on_selector_all('main a[href^="/lab"]', "as => as.map(a => a.getAttribute('href'))")
+    rep.check("Home still links to the Lab", "/lab" in lab_links, str(lab_links))
+    ctx.close()
+
+
+def check_contact_line(rep: Report, browser, base: str) -> None:
+    page = browser.new_page()
+    page.goto(base + "/contact", wait_until="domcontentloaded")
+    lead = squash(page.locator("main .page-head p").first.text_content())
+    rep.check("/contact: the opening line reads as briefed", lead.startswith(TALK), lead[:100])
+    rep.check("/contact: the description reads as briefed", TALK in page.evaluate(HEAD_TAGS)["description"])
+    page.goto(base + "/", wait_until="domcontentloaded")
+    card = page.locator('main a[href="/contact"]').filter(has_text="Happy to talk")
+    rep.check("Home: the Contact entry reads as briefed", card.count() >= 1 and TALK in squash(card.first.text_content()))
+    page.close()
+    pages = site_pages()
+    old = [u for u in pages if OLD_TALK.lower() in static_text(u).lower()]
+    rep.check(f"all {len(pages)} pages: the old Contact line is gone", len(pages) >= 11 and not old, str(old))
+
+
 def main() -> int:
-    rep = Report("Home: Try it yourself, Now, and the One Website Project")
+    rep = Report("Home: Try it yourself, Now, the One Website Project, the role, and no quantum on Home")
     base, server = serve()
     try:
         check_links(rep, base)
@@ -140,6 +266,9 @@ def main() -> int:
             check_try(rep, browser, base, "desktop", {"viewport": {"width": 1280, "height": 900}})
             check_try(rep, browser, base, "phone", PHONE)
             check_now(rep, browser, base)
+            check_role(rep, browser, base)
+            check_no_quantum(rep, browser, base)
+            check_contact_line(rep, browser, base)
             browser.close()
     finally:
         server.shutdown()

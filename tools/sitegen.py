@@ -7,7 +7,8 @@ The site has no build step on Vercel: the output of this script is committed, an
 the pages are plain HTML. This file is the one place the header and the case study
 template live, so the five case studies cannot drift apart.
 
-CONTENT RULE: every fact in CASES comes from the September 2026 résumé. Ortho
+CONTENT RULE: every fact in CASES comes from the September 2026 résumé, carried over
+when the role changed in November 2026. Ortho
 confidentiality: no internal code, screenshots, vendor contract details, data or
 names. "What I'd do next" is a proposal, phrased as one.
 """

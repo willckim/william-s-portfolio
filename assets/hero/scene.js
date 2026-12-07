@@ -3,8 +3,7 @@
 //
 // Every particle has a target position in each "stage": the ledger grid (the hero and
 // chapter 1), a lifted system graph (chapter 2), each number in the story (chapter 3,
-// sampled from text drawn on an offscreen canvas), 16 Grover bars (chapter 4) and the
-// WK monogram (chapter 5). The page tells the scene which stage it is at through
+// sampled from text drawn on an offscreen canvas) and the WK monogram (chapter 4). The page tells the scene which stage it is at through
 // window.__story.stage, a float the scroll scrubs. The scene only reads it.
 //
 // The numbers are read from the chapter captions in the HTML ([data-glyph]), so the
@@ -78,18 +77,6 @@ export function sampleText(text, font, n, outline) {
     out[i * 2 + 1] = (ink[k * 2 + 1] - y0 + rnd() * 2) / bh;
   }
   return { points: out, aspect: bw / bh, inked: count };
-}
-
-// Grover's algorithm on 16 states, marked state 7 as in the Lab's source repo:
-// amplitudes after k iterations (oracle flips the sign, diffusion reflects about the mean).
-function grover(k) {
-  const a = new Array(16).fill(0.25);
-  for (let it = 0; it < k; it++) {
-    a[7] = -a[7];
-    const mean = a.reduce((s, x) => s + x, 0) / 16;
-    for (let i = 0; i < 16; i++) a[i] = 2 * mean - a[i];
-  }
-  return a;
 }
 
 export function init(stage) {
@@ -310,25 +297,6 @@ export function init(stage) {
     s.text = g.text;
     return s;
   }
-  function barsStage(iterations) {
-    const s = stageOf("amber");
-    const amps = grover(iterations);
-    const box = planeBox(1.6, small ? 0.86 : 0.5, 0.3, small ? 0.36 : 0.3);
-    const per = Math.floor(N / 16), bw = box.w / 16;
-    const base = box.cy - box.h / 2;
-    for (let i = 0; i < N; i++) {
-      const b = Math.min(15, Math.floor(i / per)), k = i - b * per;
-      const hgt = Math.max(0.06, Math.abs(amps[b])) * box.h;   // a floor keeps all 16 bars visible
-      const cols = 4, rows = Math.ceil(per / cols);
-      const x = -box.w / 2 + (b + 0.5) * bw + ((k % cols) / (cols - 1) - 0.5) * bw * 0.55;
-      const y = base + (Math.floor(k / cols) / rows) * hgt;
-      place(s, i, x, y);
-      const marked = b === 7;
-      s.mix[i] = marked ? 1 : 0.25; s.glow[i] = marked ? 0.9 : 0.1;
-      s.size[i] = Math.max(0.03, Math.min(0.06, box.h / 50));
-    }
-    return s;
-  }
 
   // Story stages come from the page: the chapter captions carry the numbers as text.
   function storyGlyphs() {
@@ -343,7 +311,6 @@ export function init(stage) {
     const list = [gridStage(), graphStage()];
     if (hasStory) {
       storyGlyphs().forEach((g) => list.push(glyphStage(g)));
-      list.push(barsStage(0), barsStage(3));
       list.push(glyphStage({ text: "WK", accent: "ledger", font: '700 {px}px "IBM Plex Sans", system-ui, sans-serif',
                              maxH: 0.34, outline: true }));
     }
@@ -461,7 +428,7 @@ export function init(stage) {
     mat.uniforms.uScrim.value = wide ? copyOn : 0;
     mat.uniforms.uDim.value = wide ? 0 : 0.45 * copyOn;
     group.position.x += (aside - group.position.x) * (reduce ? 1 : 0.08);
-    // Full parallax on the ledger and the graph. On the flat shapes (numbers, bars,
+    // Full parallax on the ledger and the graph. On the flat shapes (numbers,
     // monogram) only a hint of it, so they read square to the screen.
     const sway = 0.2 + 0.8 * Math.max(0, 1 - Math.max(0, shown - 1));
     ry += (mx * 0.3 * sway - ry) * 0.05;

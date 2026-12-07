@@ -75,6 +75,14 @@ RULES = [
     # The One Website Project has no launch date any more (2026-10-20). It is in progress, with
     # ongoing improvements through 2027.
     ("no retired One Website launch date", re.compile(r"(?<!\w)Dec(?:ember)?\.?\s+31,?\s+2026(?!\d)", re.I)),
+    # The Staff Accountant role ran March 2026 to November 2026 (brief of 2026-12-06). These are the
+    # ways the site used to state it as current. A blocklist read off the old pages, so it only
+    # catches these wordings: tests/check_home.py grades the new title where the brief names it.
+    ("Staff Accountant is not the current role", re.compile(
+        r"Mar(?:ch)?\.? 2026 to present|I am a Staff Accountant|title is Staff Accountant|"
+        r"Staff Accountant who builds|turned Staff Accountant|Staff Accountant working across|"
+        r"Staff Accountant at |\bI close the books|\bI own month-end", re.I)),
+    ("no retired Contact line", re.compile(r"Open to finance systems, solutions, and applied AI roles", re.I)),
 ]
 
 # Any month and year near the CPA exams must be January 2027, whichever side it sits on.
@@ -116,6 +124,15 @@ SELF_TESTS = [
     ("no retired One Website launch date", "launching December 31, 2026",
      "in progress, with ongoing improvements through 2027. December 2026. Dec 30, 2026. 31 records in 2026"),
     ("no retired One Website launch date", "in progress, launch Dec 31, 2026", "Dec 31, 2027"),
+    ("Staff Accountant is not the current role", "Staff Accountant, March 2026 to present",
+     "Staff Accountant, March 2026 to November 2026. CRM Developer, IT, November 2026 to present. "
+     "Before that I was a Staff Accountant. Mar to Nov 2026 Staff Accountant"),
+    ("Staff Accountant is not the current role", "I am a Staff Accountant at Ortho", "I am a CRM Developer in IT"),
+    ("Staff Accountant is not the current role", "I close the books, then build the systems",
+     "I closed the books, then built the systems. I owned month-end deliverables"),
+    ("Staff Accountant is not the current role", "where I own month-end deliverables", "Staff Accountant, Technical Solutions"),
+    ("no retired Contact line", "Open to finance systems, solutions, and applied AI roles, in Chicago",
+     "Happy to talk about CRM, financial systems, and applied AI work. Also open to contract builds"),
     ("CPA exams only in January 2027", "CPA exams December 2026",
      "CPA exams January 2027. Jan 2027 CPA exams. Sitting January 2027. CPA candidate in Illinois. Mar 2026 Staff"),
 ]

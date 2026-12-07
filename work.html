@@ -7,7 +7,7 @@
   <link rel="preload" href="/assets/fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <title>Work · William Kim</title>
-  <meta name="description" content="Production systems and projects at Ortho Molecular Products, each with a case study, and products shipped on my own time. Finance systems, automation, and applied AI.">
+  <meta name="description" content="CRM tools, production systems and projects at Ortho Molecular Products, with a case study for each accounting project, and products shipped on my own time. CRM, finance systems, automation, and applied AI.">
   <link rel="canonical" href="https://www.williamckim.com/work">
   <meta name="theme-color" content="#f2f3f0">
   <!-- Favicon: inline SVG data URI, preserved from the previous site. -->
@@ -55,8 +55,39 @@
 
       <!-- ===================== AT ORTHO ===================== -->
       <section class="panel" id="ortho" role="tabpanel" aria-labelledby="tab-ortho" data-accent="ledger">
-        <p class="small" style="margin:14px 0 0">Ortho Molecular Products, Barrington, IL. Staff Accountant working across technical solutions and financial systems, March 2026 to present. The three production systems below keep accountant review and posting authority, write audit logs, and ship with written procedures. The Royalty Report Fix is a fix, not an automation, and the One Website Project is specification work. Each name opens its case study. The automations run as Azure Functions written in C#/.NET.</p>
-        <ol class="ix" aria-label="Ortho projects, each opening its case study">
+        <p class="small" style="margin:14px 0 0">Ortho Molecular Products, Barrington, IL. Two roles, newest first.</p>
+
+        <div class="role-head">
+          <h2 id="crm-h">CRM Developer, IT</h2>
+          <p class="role-when">November 2026 to present</p>
+        </div>
+        <ul class="crm" aria-labelledby="crm-h">
+          <li>
+            <h3 class="crm-name">Trade Show Lead Import Tool</h3>
+            <p class="crm-kind">In use</p>
+            <div class="ix-body">
+              <p class="ix-what">A web tool on Azure Functions with Entra ID sign-in and background jobs, so marketing uploads a file and gets a clean CRM import. Python cleans, dedupes and matches leads against Business Central and the CRM, with a review step before anything imports.</p>
+              <p class="ix-stack"><span class="ix-k">Stack</span> Python · Azure Functions · Entra ID · Business Central</p>
+              <p class="ix-outcome"><span class="ix-k">Outcome</span> Parity tested against the old process and run on three live shows.</p>
+            </div>
+          </li>
+          <li>
+            <h3 class="crm-name">Rep Offboarding Flow</h3>
+            <p class="crm-kind">Built and tested</p>
+            <div class="ix-body">
+              <p class="ix-what">A Power Automate flow that checks license removal, pulls the rep's open activities and alerts their manager.</p>
+              <p class="ix-stack"><span class="ix-k">Stack</span> Power Automate</p>
+              <p class="ix-outcome"><span class="ix-k">Outcome</span> Built and tested.</p>
+            </div>
+          </li>
+        </ul>
+
+        <div class="role-head">
+          <h2 id="acct-h">Staff Accountant · Technical Solutions &amp; Financial Systems</h2>
+          <p class="role-when">March 2026 to November 2026</p>
+        </div>
+        <p class="small" style="margin:10px 0 0">The three production systems below keep accountant review and posting authority, write audit logs, and ship with written procedures. The Royalty Report Fix is a fix, not an automation, and the One Website Project is specification work. Each name opens its case study. The automations run as Azure Functions written in C#/.NET.</p>
+        <ol class="ix" aria-label="Staff Accountant projects, each opening its case study">
           <li class="ix-row" data-preview="concur">
             <a class="ix-link" href="/work/concur" data-cursor="View">
               <span class="ix-n num" aria-hidden="true">01</span>

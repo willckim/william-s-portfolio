@@ -9,7 +9,9 @@
 6. The story: the particle numbers are the proof strip's values and form their shapes
    (graded against text drawn independently, with a mismatched pairing as the mutant),
    scroll scrubs each chapter, rendering pauses off screen, and reduced motion shows
-   all five chapters' captions as a plain list.
+   all four chapters' captions as a plain list (six cards: chapter 3 has three numbers).
+   The Lab chapter and its Grover bars left Home on 2026-12-06, so the story has no
+   /lab link and the scene has six stages.
 7. Work: hover and keyboard previews on desktop, drawn thumbnails on touch, none under
    reduced motion. Case studies: diagrams draw in with every label readable throughout,
    and leave no inline style behind. Titles reveal with their text intact.
@@ -56,7 +58,7 @@ def quick(rep: Report, browser, base: str) -> None:
     rep.check("/quick, JavaScript off: summary, Ortho, projects, credentials, contact",
               heads == ["At Ortho", "Projects", "Credentials", "Contact"], f"{heads}")
     cases = page.eval_on_selector_all("main .items h3 a", "e => e.map(x => x.getAttribute('href'))")
-    rep.check("/quick, JavaScript off: all five Ortho items link their case studies",
+    rep.check("/quick, JavaScript off: all five Staff Accountant items link their case studies",
               sorted(cases) == sorted({"/work/concur", "/work/royalty", "/work/fast-close",
                                             "/work/time-tracker", "/work/consolidation"}), f"{cases}")
     rep.check("/quick, JavaScript off: the résumé link is there", page.locator("a[href='/resume.pdf']").count() > 0)
@@ -324,7 +326,7 @@ def story(rep: Report, browser, base: str) -> None:
     rep.check("back on screen, it renders again", page.evaluate("window.__hero.running()"))
     ctx.close()
 
-    # Reduced motion: no scrub, no Lenis, all five chapters' captions as normal content.
+    # Reduced motion: no scrub, no Lenis, all four chapters' captions (six cards) as normal content.
     CAPTIONS = """() => [...document.querySelectorAll('#story .ch-card')].map(c => { const s = getComputedStyle(c);
         return s.visibility === 'visible' && +s.opacity === 1 && c.getBoundingClientRect().height > 0; })"""
     for motion in ("no-preference", "reduce"):
@@ -345,10 +347,10 @@ def story(rep: Report, browser, base: str) -> None:
             nums = page.eval_on_selector_all("[data-glyph]", """e => e.map(h => { const s = getComputedStyle(h);
                 return s.position !== 'absolute' && +s.opacity === 1; })""")
             rep.check(f"reduced motion: all {len(shown)} chapter captions show as normal content, numbers included",
-                      len(shown) == 7 and all(shown) and len(nums) == 3 and all(nums), f"{shown} {nums}")
+                      len(shown) == 6 and all(shown) and len(nums) == 3 and all(nums), f"{shown} {nums}")
         else:
             rep.check("control, motion on: captions further down wait for their chapter",
-                      len(shown) == 7 and not all(shown), f"{shown}")
+                      len(shown) == 6 and not all(shown), f"{shown}")
         ctx.close()
 
 
@@ -482,7 +484,7 @@ def keyboard(rep: Report, browser, base: str) -> None:
         if f["inProof"]:
             break
     story = [f["href"] for f in seen if f["inStory"]]
-    want = ["/work/concur", "/work/concur#results-h", "/work#ortho", "/lab", "/work", "/resume.pdf", "/contact"]
+    want = ["/work/concur", "/work/concur#results-h", "/work#ortho", "/work", "/resume.pdf", "/contact"]
     rep.check("keyboard: Tab reaches every story link, in order, before the proof strip",
               story == want and seen[-1]["inProof"], f"{story}")
     faint = [f["text"] or f["href"] for f in seen if f["opacity"] < 1]

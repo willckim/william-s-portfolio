@@ -9,11 +9,11 @@
   // a deployed page is missing here or an entry does not resolve.
   var INDEX = [
     ["Pages", "Home", "/", "start overview proof results now"],
-    ["Pages", "Work", "/work", "ledger ortho products production systems"],
+    ["Pages", "Work", "/work", "ledger ortho products production systems crm developer it trade show lead import rep offboarding power automate staff accountant"],
     ["Pages", "Demos: try it yourself", "/demos", "live demos try it 3d quote engine apartment construction tour quantum grover calculator"],
     ["Pages", "Lab", "/lab", "tools interactive experiments"],
-    ["Pages", "About", "/about", "profile timeline skills certifications how i work principles"],
-    ["Pages", "Contact", "/contact", "email linkedin github hire open to roles"],
+    ["Pages", "About", "/about", "profile timeline skills certifications how i work principles crm developer it staff accountant"],
+    ["Pages", "Contact", "/contact", "email linkedin github talk crm financial systems applied ai"],
     ["Pages", "Quick view", "/quick", "summary one page text only recruiter facts fast"],
     ["Case studies", "Concur Automation", "/work/concur", "llm openai classifier guardrails expense card transactions"],
     ["Case studies", "Royalty Calculation Pipeline", "/work/royalty", "rate logic validation excel pivot"],
@@ -44,7 +44,7 @@
       '<input id="pal-q" type="text" role="combobox" aria-expanded="true" aria-controls="pal-list" ' +
       'aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search pages, case studies, Lab tools">' +
       '<kbd>Esc</kbd></div><ul id="pal-list" role="listbox" aria-label="Results"></ul>' +
-      '<p class="pal-empty" hidden>No match. Try "quantum", "concur" or "résumé".</p>';
+      '<p class="pal-empty" hidden>No match. Try "crm", "concur" or "résumé".</p>';
     document.body.appendChild(dlg);
     input = dlg.querySelector("input");
     list = dlg.querySelector("ul");

@@ -5,7 +5,9 @@ deployed on Vercel with clean URLs. Not deployed: this file, `tools/`, `tests/`,
 `TOUR_ENGINE.md`.
 
 ## Sources of truth
-- `resume.pdf` (September 2026 master): every claim on the site
+- `resume.pdf` (November 2026 master, in the repo since 2026-12-06): every claim on the site.
+  The CRM Developer facts on Work, About and /quick are worded from the brief of 2026-12-06,
+  which is narrower than the résumé on purpose: no problems inside the company's systems.
 - `willckim/quantum-finance` at 4fd2323: QAOA, Monte Carlo, forecaster, Grover values
   (`tools/extract_qf.py` runs the seeded scripts and parses their output)
 - `quantum-finance/04_security/pqc_readiness` at 5345b40: Mosca inputs
@@ -93,6 +95,31 @@ deployed on Vercel with clean URLs. Not deployed: this file, `tools/`, `tests/`,
 - [x] apartment-walkthrough-studio: private GitHub repo. Its 6 unpublished commits that carried a personal
       or work email were re-authored to noreply before the first push (trees unchanged). Pin moved to 3b2b8dd
 
+## Role change and redesign (2026-12-06)
+- [x] Step 1, facts, on main by itself. CRM Developer, IT, November 2026 to present. Staff Accountant ·
+      Technical Solutions & Financial Systems, March 2026 to November 2026. Updated: Home title, description,
+      Open Graph, hero and story, About (profile, timeline, skills), Work (CRM Developer section with the
+      Trade Show Lead Import Tool and the Rep Offboarding Flow, then the Staff Accountant projects), /quick
+      (quickgen reads both roles from Work), the palette keywords, the tour's first card, both Copilot guide
+      bylines. The footer and the palette carried no title.
+- [x] Contact line: "Happy to talk about CRM, financial systems, and applied AI work." on Contact and Home
+- [x] Quantum and Grover material off Home: the Lab chapter and the hero scene's Grover bars are gone
+      (six story cards, six stages), the Lab entry on Home names the forecast and the Tour Engine. All of
+      it stays in the Lab, on Demos and in the palette.
+- [x] resume.pdf replaced with the November 2026 version
+- [x] check_home: the role where the brief names it, no quantum on Home (the Lab is the control), the
+      Contact line. check_copy: two rules for the retired wordings. Both seen failing on the old pages first.
+- [x] Quote Engine demo re-pinned at 312ad0b (was b9b1fb4, the source had moved on 2026-10-25 and check_demos
+      had one failing row). The source's default config now turns a lead gate on, which would have put a
+      contact form in front of the price here. tools/build_demos.py removes that one key for this site
+      (Demo.unset, recorded in the pin as host_settings), so the demo still prices and downloads its PDF at
+      once and sends nothing. The build's delete step now clears OneDrive's read-only folder attribute, which
+      had left demos/quote-engine.old and .new behind. check_demos: the gate, the install and a narrower
+      "sends nothing" row (the demo may load its own PDF writer), each seen failing first. Posters not re-shot.
+- [ ] Step 2, branch `redesign`: three homepage prototypes at /_proto/a, /_proto/b, /_proto/c (noindex, not in
+      the sitemap or nav), screenshots on desktop and phone in light and dark, then stop for a pick
+- [ ] Step 3: build the picked direction across Home, Work, Demos, Lab, About and Contact
+
 ## Decided (2026-10-05)
 - No more history rewrites. History keeps the old Prairie Ridge workbook (name, OneDrive id)
   in both repos and the phone in old versions of the contact, home and quick pages and the
@@ -136,4 +163,6 @@ hatch: text only, no script. Push only after all five phases pass the gates.
   gates are per page now (tests/lighthouse.py GATES).
 
 ## Open
-- The résumé PDF still says "145 of 145". It is a PDF, so it needs updating at source.
+- Contact still lists target roles ("Open to:" and "What I am looking for"), and About says "Open to
+  relocating". Left as they were on 2026-12-06: the brief changed one line. Owner to decide.
+- Closed 2026-12-06: the résumé PDF no longer says "145 of 145" (the November version has no Tour Engine line).
