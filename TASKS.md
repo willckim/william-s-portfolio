@@ -60,7 +60,8 @@ deployed on Vercel with clean URLs. Not deployed: this file, `tools/`, `tests/`,
 - [x] check_themes: axe WCAG 2.1 AA on every page in both themes, token contrast, toggle
 - [x] check_pages: zero console errors on every page
 - [x] check_layers: at the bottom of every page, both themes, phone and desktop, no fixed or
-      sticky layer but the header covers content (controls: an injected band, the old stage)
+      sticky layer but the header covers content (control: an injected band), and on phones
+      the same with the header menu open
 - [x] lighthouse: 95+ in all four categories, mobile, on Home, Work, a case study, Lab
 - [x] check_pages links: tour-engine link removed (repo stays private). linkedin.com
       excluded, as it answers 999 to every signed-out request.
@@ -125,9 +126,45 @@ deployed on Vercel with clean URLs. Not deployed: this file, `tools/`, `tests/`,
         demos and the Lab. The forecast cut is shot in dark so white type reads over it.
   - [x] tests/check_proto.py (seen failing before the files existed) and tests/shoot_proto.py: twelve shots
         plus index.html in tests/shots/proto/ (git-ignored)
-  - [ ] Owner picks A, B or C. Nothing further is built until then. Known rough edges to fix in the pick:
-        the apartment loop shows the studio's side panel, and the forecast loop is text-heavy at the top.
-- [ ] Step 3: build the picked direction across Home, Work, Demos, Lab, About and Contact
+  - [x] Owner picked C (2026-12-06), with nine fixes. The three prototypes, the reel loops, the prototype
+        fonts and their two scripts are removed from the tree (all still in history).
+- [x] Step 3, branch `redesign`: C across the site. Cobalt #1D3CFF as solid blocks, Fraunces 900 for display,
+      Hanken Grotesk for text, no gradients, shadows or rounded cards. Token names kept, so the data colours
+      still drive charts, pills and diagrams.
+  - [x] Home: the cover (headline, deck, three buttons, portrait on cobalt), six work tiles (three stills,
+        three numbers, each number once), the sign-off with Now. No intro, no three.js, no scroll story.
+        Home's words are about half of what they were.
+  - [x] 1. Portrait from assets/me.jpg: 4 by 5 at 640 and 960 for the cobalt column, and a square head and
+        shoulders crop at 240 and 400 for phones, where it sits small beside its caption. check_home grades
+        the crops against the source pixels and the face box on screen.
+  - [x] 2. Phones (below 960 px): the nav, Quick view, Search and the theme button sit behind a Menu button.
+        The header is the name and Menu on one row, and nothing of it is inside the photo panel.
+  - [x] 3. Phone tiles: caption below the picture, so each picture shows whole.
+  - [x] 4. Stills re-shot by tools/home_shots.py into assets/home/: the apartment without the editing panel,
+        the forecast as the chart alone with no cut text (its ground colour is in tools/data/home_shots.json
+        and check_home compares the tile's ground to it). The two 3D cards on /demos use the same stills.
+  - [x] 5. "30m to 10m", with "about" in the small text under it. No tilde anywhere on Home.
+  - [x] 6. Contact: the "Open to" chips are gone and the four contact links stay. About: "Barrington, Illinois."
+        The cut left a stray closing tag that pushed Contact's sections off the page column: check_pages now
+        counts container tags on every page and grades each section's left edge (both seen failing first).
+  - [x] 7. Quote Engine lead gate stays off (Demo.unset, as before).
+  - [x] 8. The demo's invented contractor is in "Exampleville, IL 00000", not Barrington. tools/build_demos.py
+        sets that one value at build time (Demo.put, recorded in the pin as host_settings) and refuses if
+        anything else in the file changes. The private source repo keeps its own sample address and was not
+        touched. check_demos: the published address, no built file naming Barrington (with a control), and
+        the build setting's three cases, all seen failing first.
+  - [x] 9. Work, Demos, Lab, About and Contact in C's palette and type, facts unchanged. The Lab card
+        pictures were re-shot (tools/demo_cards.py). The Copilot guide and its card keep their own layout and
+        fonts but take the new colours and favicon, since their tokens say they mirror the main site.
+  - [x] Tour: step 1 points at the cover headline, step 2 at the "12h to 10m" tile and quotes it exactly.
+        Still eight steps across five pages. On phones the tour opens Menu to reach a hidden link.
+  - Check rows removed because their subject is gone: check_motion's intro, preloader, particle-shape and
+    chapter-scrub rows and "hero started", check_layers' old sticky-stage control, check_tour's preloader
+    rows, check_pages' import map and hero3d scans, and all of check_proto. Replaced by: check_home (cover,
+    portrait, phone menu, tiles, stats), check_motion home() (the headline or portrait is the largest paint
+    within 1.5 s with the CDN stalled, Tab reaches all 13 stops in order).
+  - [ ] Owner looks at the four Home screenshots (desktop and phone, light and dark) before the merge to main.
+  - [ ] Merge to main, push, verify live, Lighthouse on the live site.
 
 ## Decided (2026-10-05)
 - No more history rewrites. History keeps the old Prairie Ridge workbook (name, OneDrive id)
@@ -159,6 +196,9 @@ Both were test problems, not site bugs. After the fixes: 30 of 30 each.
   a spotlight that never follows a scroll (260 px) and one drawn 20 px off.
 
 ## Cinematic upgrade (started 2026-09-27)
+Retired in part on 2026-12-06: the preloader, the particle hero and the scroll story (items 2 and 3 below)
+left with the redesign, and three.js is no longer loaded anywhere outside the two 3D demos. GSAP, Lenis,
+the cursor, magnetic buttons, page transitions and the reveals remain.
 Motion is enhancement only: every page reads in full without JavaScript, and under
 prefers-reduced-motion it behaves like the calm version. /quick is the recruiter escape
 hatch: text only, no script. Push only after all five phases pass the gates.
@@ -172,6 +212,10 @@ hatch: text only, no script. Push only after all five phases pass the gates.
   gates are per page now (tests/lighthouse.py GATES).
 
 ## Open
-- Contact still lists target roles ("Open to:" and "What I am looking for"), and About says "Open to
-  relocating". Left as they were on 2026-12-06: the brief changed one line. Owner to decide.
+- Closed 2026-12-06: the "Open to" chips on Contact and "Open to relocating" on About are removed, by the
+  owner's decision. "What I am looking for" stays.
+- The Copilot guide (/copilot) and its printable card still use their own layout, Geist, Instrument Serif
+  and JetBrains Mono from Google Fonts. Only their colours and favicon follow the redesign. Owner to decide
+  whether they get C's type as well.
+- The Quote Engine source repo still says Barrington in its sample config. Only this site's build changes it.
 - Closed 2026-12-06: the résumé PDF no longer says "145 of 145" (the November version has no Tour Engine line).
