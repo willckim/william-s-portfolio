@@ -35,6 +35,15 @@ def main() -> int:
             for path in paths:
                 page.goto(base + path, wait_until="networkidle")
                 page.wait_for_timeout(600)
+                if full:
+                    # A full-page shot is taken from the top, where lazy pictures further down
+                    # have not loaded and scroll reveals have not run: walk the page first.
+                    page.evaluate("""async () => { const step = innerHeight * 0.8;
+                        for (let y = 0; y < document.body.scrollHeight; y += step) {
+                          scrollTo({ top: y, behavior: 'instant' }); await new Promise(r => setTimeout(r, 180)); }
+                        await Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+                        scrollTo({ top: 0, behavior: 'instant' }); }""")
+                    page.wait_for_timeout(700)
                 name = (path.strip("/").replace("/", "_") or "home") + ("_dark" if dark else "") \
                     + ("_m" if mobile else "") + ".png"
                 page.screenshot(path=str(OUT / name), full_page=full)

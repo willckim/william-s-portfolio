@@ -324,6 +324,14 @@ def check_header(rep: Report, browser, base: str) -> None:
         ctx.close()
 
 
+# On a wide screen a picture tile's caption is a panel over the picture's lower left. That
+# suits the Quote Engine, whose pergola stands clear of it. It does not suit these two: a
+# chart must never be cropped or covered, and the apartment fills its frame, so the panel
+# cut into the building (seen on the first desktop screenshot of 2026-12-06). The list is a
+# design decision made by looking at the pictures, not something read off the page.
+WHOLE_AT_EVERY_WIDTH = {"Apartment Walkthrough Studio", "Construction Forecast"}
+
+
 def check_tiles(rep: Report, browser, base: str, label: str, ctx_args: dict, phone: bool) -> None:
     ctx, page, errors, urls = open_home(browser, ctx_args)
     page.goto(base + "/", wait_until="networkidle")
@@ -345,7 +353,7 @@ def check_tiles(rep: Report, browser, base: str, label: str, ctx_args: dict, pho
         rep.check(f"Home, {label}, {t['name']}: a local picture that loads, with alt text and what it is",
                   (t["src"] or "").startswith("/assets/home/") and t["src"].endswith(".webp") and t["loaded"]
                   and bool(t["alt"]) and bool(t["what"]), str({k: t[k] for k in ("src", "alt", "loaded")}))
-        if phone or t["chart"]:
+        if phone or t["name"] in WHOLE_AT_EVERY_WIDTH:
             rep.check(f"Home, {label}, {t['name']}: the caption is below the picture and nothing covers the picture",
                       t["capBelow"] and t["clear"], f"caption below {t['capBelow']}, picture clear {t['clear']}")
         if t["chart"]:
@@ -358,9 +366,9 @@ def check_tiles(rep: Report, browser, base: str, label: str, ctx_args: dict, pho
               ground.lower() == shot.lower(), f"tile {ground}, shot record {shot}")
     if not phone:
         # Control for the phone rows: on a wide screen the caption does sit over the picture.
-        over = [t["name"] for t in tiles if not t["chart"] and not t["capBelow"] and not t["clear"]]
-        rep.check("control, desktop: the probe sees a caption over its picture, where the design puts one",
-                  len(over) == 2, str(over))
+        over = [t["name"] for t in tiles if not t["capBelow"] and not t["clear"]]
+        rep.check("control, desktop: the probe sees a caption over its picture, on the one tile the design puts one",
+                  over == ["3D Quote Engine"], str(over))
     stats = page.eval_on_selector_all(".tile-num", """ts => ts.map(t => ({ n: t.querySelector('.n').textContent.replace(/\\s+/g, ' ').trim(),
         href: t.querySelector('a').getAttribute('href'), small: t.querySelector('div p').textContent.trim(),
         shown: t.getBoundingClientRect().height > 0 }))""")

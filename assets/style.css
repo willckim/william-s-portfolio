@@ -237,7 +237,12 @@ body.home main { padding: 0; }
   .tile-img:has(a:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
   .tile-img a:focus-visible { outline: none; }
 }
-/* A chart is never cropped: the whole picture sits above its caption, at every width. */
+/* A picture that fills its frame keeps the caption off it: the whole picture sits above
+   its caption at every width. The apartment is one (the panel cut into the building). */
+.tile-whole { flex-direction: column; }
+.tile-whole img { position: static; z-index: auto; height: auto; aspect-ratio: 16 / 9; }
+.tile-whole .cap { align-self: stretch; max-width: none; flex: 1; }
+/* A chart is never cropped either, and sits on its own ground. */
 /* --ground is the colour behind the chart in the picture itself, as tools/home_shots.py
    recorded it in tools/data/home_shots.json, so the tile and the picture meet with no seam. */
 .tile-chart { --ground: #12162a; flex-direction: column; background: var(--ground); }

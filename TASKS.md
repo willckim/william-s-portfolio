@@ -140,6 +140,8 @@ deployed on Vercel with clean URLs. Not deployed: this file, `tools/`, `tests/`,
   - [x] 2. Phones (below 960 px): the nav, Quick view, Search and the theme button sit behind a Menu button.
         The header is the name and Menu on one row, and nothing of it is inside the photo panel.
   - [x] 3. Phone tiles: caption below the picture, so each picture shows whole.
+        On wide screens the apartment and the forecast also keep the caption below (the panel cut into
+        the building). Only the Quote Engine tile carries its caption over the picture.
   - [x] 4. Stills re-shot by tools/home_shots.py into assets/home/: the apartment without the editing panel,
         the forecast as the chart alone with no cut text (its ground colour is in tools/data/home_shots.json
         and check_home compares the tile's ground to it). The two 3D cards on /demos use the same stills.
