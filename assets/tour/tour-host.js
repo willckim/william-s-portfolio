@@ -8,7 +8,7 @@
 // sessionStorage, and picks the tour up again on the next page. No engine change.
 //
 // The rest of this file fits the engine to the motion layer (assets/motion.js):
-// the preloader, Lenis, the scroll story, the page wipe and the custom cursor.
+// Lenis, the page wipe and the custom cursor.
 // With reduced motion none of those run, and the tour uses plain scrolling.
 //
 // Loaded on demand by site.js, only when a tour is started or already under way.
@@ -33,11 +33,10 @@
   function motion() { return window.__motion || {}; }
 
   // ── Readiness ───────────────────────────────────────────────────────────────
-  // Not ready while the preloader is up, or while a ledger-line view transition is
-  // still wiping the page in, so the first target is looked for on the settled page.
-  // Neither can begin mid-tour: both happen only as a page arrives, before any
-  // resume, so this never ends a running tour (the engine ends one that turns
-  // unready).
+  // Not ready while a view transition is still wiping the page in, so the first
+  // target is looked for on the settled page. A wipe cannot begin mid-tour: it happens
+  // only as a page arrives, before any resume, so this never ends a running tour
+  // (the engine ends one that turns unready).
   function wiping() {
     if (!document.getAnimations) return false;
     return document.getAnimations().some(function (a) {
@@ -54,7 +53,7 @@
   var framed = document.readyState === "complete";
   requestAnimationFrame(function () { requestAnimationFrame(function () { framed = true; }); });
   function isReady() {
-    return framed && document.readyState !== "loading" && !root.classList.contains("intro-on") && !wiping();
+    return framed && document.readyState !== "loading" && !wiping();
   }
 
   // ── Leaving the page ────────────────────────────────────────────────────────
@@ -80,8 +79,7 @@
   // The engine brings each target into view with the element's own scrollIntoView,
   // its one scroll call. While a tour runs and Lenis drives the page, that call is
   // answered by Lenis instead, so the two smoothers never fight over the page:
-  //   - A target inside a story chapter lands on the chapter's own anchor, where its
-  //     shape is fully formed, not merely centred.
+  //   - The target lands in the middle of the screen.
   //   - lock: true pauses wheel and touch scrolling while the step animates, and
   //     Lenis lifts it the moment the scroll arrives.
   // Anything else (no tour, reduced motion, no Lenis) keeps the browser's own, and so
@@ -89,8 +87,6 @@
   // palette's list, opened mid-tour, scrolled the page instead and locked it.
   var nativeScrollIntoView = Element.prototype.scrollIntoView;
   function landing(el) {
-    var story = window.__story, ch = el.closest("#story .chapter");
-    if (ch && story && story.anchorOf) return story.anchorOf(ch);
     var r = el.getBoundingClientRect();
     return Math.max(0, r.top + window.scrollY - (window.innerHeight - r.height) / 2);
   }
@@ -127,15 +123,15 @@
   window.TourHost = {
     steps: [
       { tab: "home", kind: "region", advance: "next",
-        target: [{ by: "css", value: ".hero .copy h1" }],
+        target: [{ by: "css", value: ".cover h1" }],
         title: "Who I am, in one line",
         body: "I closed the books, then built the systems that close them faster. Now I build CRM tools.",
         targetName: "the headline", instruction: "Find the headline at the top of Home" },
       { tab: "home", kind: "region", advance: "next",
-        target: [{ by: "css", value: '#story .chapter[data-stage="2"] .ch-card' }],
-        title: "12h → 10m",
-        body: "Monthly expense review, after a C#/.NET classifier on Azure Functions calling the OpenAI API with rule guardrails.",
-        targetName: "the first number in the story", instruction: "Scroll to the first number in the story" },
+        target: [{ by: "css", value: '.tile[data-stat="expense"]' }],
+        title: "12h to 10m",
+        body: "Monthly expense review, after a classifier that calls the OpenAI API inside rule guardrails.",
+        targetName: "the 12h to 10m tile", instruction: "Scroll to the 12h to 10m tile" },
       { tab: "home", kind: "region", advance: "next",
         target: [{ by: "css", value: ".site-header .quick-link" }],
         title: "Quick view",
@@ -149,7 +145,7 @@
       { tab: "work", advance: "click",
         target: [{ by: "css", value: '#ortho .ix-link[href="/work/concur"] .ix-name' }],
         title: "Start with Concur",
-        body: "The classifier behind 12h → 10m. Click its name to open the case study.",
+        body: "The classifier behind 12h to 10m. Click its name to open the case study.",
         targetName: "the Concur project name", instruction: "Click Concur Automation" },
       { tab: "case-concur", kind: "region", advance: "next",
         target: [{ by: "css", value: "figure.diagram-wrap" }],
@@ -175,12 +171,13 @@
         return sel && document.querySelector(sel) ? sel : null;
       }
     },
-    // Folded away: on a phone the tabs fold behind Menu, and on /work a project can
-    // sit in the tab panel that is not showing. The engine asks before pointing at
-    // either, and guides the person to open it rather than doing it for them.
+    // Folded away: on a phone the page links and Quick view fold behind Menu, and on
+    // /work a project can sit in the tab panel that is not showing. The engine asks
+    // before pointing at either, and guides the person to open it rather than doing
+    // it for them.
     collapsedToggle: function (el) {
-      var nav = document.getElementById("nav");
-      if (nav && (nav === el || nav.contains(el))) return getComputedStyle(nav).display === "none" ? ".menu-btn" : null;
+      var menu = document.getElementById("menu");
+      if (menu && menu.contains(el)) return getComputedStyle(menu).display === "none" ? ".menu-btn" : null;
       var panel = el.closest('[role="tabpanel"]');
       if (panel && panel.hidden && panel.getAttribute("aria-labelledby")) return "#" + panel.getAttribute("aria-labelledby");
       return null;

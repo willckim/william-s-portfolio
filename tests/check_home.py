@@ -1,44 +1,51 @@
-"""Home's Try it yourself section and Now block, and the One Website Project wording site-wide.
+"""Home: the cover and its portrait, the phone menu, the work tiles, Now, and the role.
 
     py tests/check_home.py
 
-Try it yourself: right below the proof strip, three cards in the brief's order, each
-with a local still image, what it is, what to try, and a link that answers 200, then a
-See all demos link to /demos. Home loads no demo code for it: nothing from demos/, no
-3D model or environment file, no jsPDF, no frame. The hero's own three.js is not demo
-code and is not judged here.
+Where the expected values come from. Each one is copied from an owner's brief or
+measured from a source the page is not, never read off the page under test:
 
-Now: exactly the three lines of the brief. One Website Project: every place it is
-described says it is in progress, with ongoing improvements through 2027 (the old
-launch date is a copy rule in check_copy). About says the VP of Accounting selected
-William to lead the team's automation work.
+- Brief of 2026-12-06 (direction C, picked by the owner from /_proto/c): the tiles'
+  order and links, the section headline, the three numbers, "30m to 10m" with no
+  tilde and "about" in the small text under it, captions below the pictures on phones,
+  only the name and a Menu button in the phone header, the portrait small on phones
+  and served to them as a smaller WebP file.
+- The face box (FACE) was measured by eye on assets/me.jpg, the owner's photograph,
+  in fractions of that photograph. PHONE_CROP is the box the phone files were cut
+  from. It is a fact about how the files were made, so it is graded here against
+  the pixels: the crop of me.jpg must match the phone file, and a shifted box must
+  not (the control).
+- Brief of 2026-10-20: the three Now lines and the One Website Project wording.
+- Brief of 2026-12-06 (role): CRM Developer, IT, November 2026 to present, and before
+  that Staff Accountant, March 2026 to November 2026.
 
-Every expected value here is copied from the brief of 2026-10-20, not read off the pages.
+What this does NOT grade: whether the face box was measured well (a person has to look
+at the screenshots for that), and whether the briefs' facts are true. The résumé is the
+only second source for those, and it is a PDF this check does not read.
 
-Role (brief of 2026-12-06): CRM Developer, IT, November 2026 to present, and before that
-Staff Accountant, March 2026 to November 2026. Graded where the brief names it: Home's
-title, description, Open Graph tags and hero, About, Work (with its two CRM items),
-/quick and the command palette. Home carries no quantum or Grover material (the Lab
-still does, which is also the control that the pattern can see it), and the Contact
-line reads as briefed on Contact and on Home. These values are copied from that brief.
-What this does NOT grade: whether the brief's facts are true. The résumé is the only
-second source, and it is a PDF this check does not read.
+Each stat appears once on Home. Home loads no demo code, no 3D library and no frame:
+the demos load on their own pages, on a click.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 import urllib.error
 import urllib.request
 
+from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
 
 from check_copy import TextOf, page_file
-from sitekit import Report, serve, site_pages
+from sitekit import ROOT, Report, serve, site_pages
 
-CARDS = [("Construction Forecast", "/lab#construction"), ("3D Quote Engine", "/work/quote-engine"),
-         ("Apartment Walkthrough Studio", "/work/apartment-studio")]
+HEADLINE = "Open it. Break it. Check the numbers."
+TILES = [("3D Quote Engine", "/work/quote-engine"), ("Apartment Walkthrough Studio", "/work/apartment-studio"),
+         ("Construction Forecast", "/lab#construction")]
+STATS = [("12h to 10m", "/work/concur"), ("95–97%", "/work/concur#results-h"), ("30m to 10m", "/work/royalty")]
+ONCE = ("12h", "95–97%", "30m")
 NOW = [("CPA exams", "January 2027"),
        ("One Website Project", "In progress, with ongoing improvements through 2027"),
        ("Recently shipped", "3D Quote Engine and Apartment Walkthrough Studio, both live on this site.")]
@@ -47,7 +54,7 @@ ONGOING = "in progress, with ongoing improvements through 2027"
 ONE_WEBSITE = {"/": ".now", "/about": "main", "/work": '.ix-row[data-preview="consolidation"]',
                "/work/consolidation": "main", "/quick": 'li:has(a[href="/work/consolidation"])'}
 SELECTED = "the VP of Accounting selected me to lead the team's automation work"
-DEMO_CODE = re.compile(r"/demos/|\.(?:glb|gltf|hdr|ktx2|exr)(?:\?|$)|jspdf|quote-builder", re.I)
+DEMO_CODE = re.compile(r"/demos/|\.(?:glb|gltf|hdr|ktx2|exr)(?:\?|$)|jspdf|quote-builder|three(?:\.module)?(?:\.min)?\.js|/three@", re.I)
 ROLE = "CRM Developer, IT"
 ROLE_SINCE = "November 2026 to present"
 BEFORE = "March 2026 to November 2026"
@@ -59,7 +66,88 @@ HEAD_TAGS = """() => ({ title: document.title,
     description: document.querySelector('meta[name=description]')?.content || '',
     ogTitle: document.querySelector('meta[property="og:title"]')?.content || '',
     ogDescription: document.querySelector('meta[property="og:description"]')?.content || '' })"""
+
+DESKTOP = {"viewport": {"width": 1280, "height": 900}}
 PHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True}
+NARROW = (("small phone", 320, 640), ("phone", 390, 844), ("tablet", 768, 1024))
+
+# The portrait. All boxes are (left, top, right, bottom) in fractions of assets/me.jpg.
+FACE = (0.285, 0.102, 0.683, 0.522)          # hairline to chin, ear to ear, measured by eye
+PHONE_CROP = (150 / 1200, 60 / 1500, 1050 / 1200, 960 / 1500)
+FULL = (0.0, 0.0, 1.0, 1.0)
+PORTRAIT_FILES = {"me-phone-240.webp": PHONE_CROP, "me-phone-400.webp": PHONE_CROP,
+                  "me-640.webp": FULL, "me-960.webp": FULL}
+SAME_PICTURE = 6.0      # mean difference, 0 to 255, between a file and the crop it claims to be
+
+# What part of its own file the portrait is showing, after object-fit: cover.
+PORTRAIT = """() => {
+  const img = document.querySelector('.portrait img');
+  if (!img || !img.closest('.cover-side')) return null;
+  const r = img.getBoundingClientRect();
+  const scale = Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight);
+  const w = r.width / scale / img.naturalWidth, h = r.height / scale / img.naturalHeight;
+  const fig = img.closest('.cover-side').getBoundingClientRect();
+  return { src: img.currentSrc.split('/').pop(), width: Math.round(r.width), height: Math.round(r.height),
+           fit: getComputedStyle(img).objectFit, loaded: img.complete && img.naturalWidth > 0,
+           shows: [(1 - w) / 2, (1 - h) / 2, (1 + w) / 2, (1 + h) / 2],
+           inside: r.left >= fig.left - 1 && r.right <= fig.right + 1 && r.top >= fig.top - 1 && r.bottom <= fig.bottom + 1
+                   && r.left >= 0 && r.right <= innerWidth + 1,
+           vh: innerHeight, vw: innerWidth }; }"""
+
+HEADER = """() => {
+  const shown = e => { const s = getComputedStyle(e), r = e.getBoundingClientRect();
+    return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
+  const head = document.querySelector('.site-header'), panel = document.querySelector('.cover-side');
+  if (!head || !panel || !head.querySelector('.menu-btn') || !head.querySelector('.brand')) return null;
+  const side = panel.getBoundingClientRect();
+  const controls = [...head.querySelectorAll('a, button')].filter(shown);
+  const rect = e => e.getBoundingClientRect();
+  const hits = controls.filter(c => { const r = rect(c);
+    return r.left < side.right && r.right > side.left && r.top < side.bottom && r.bottom > side.top; });
+  const brand = rect(head.querySelector('.brand')), btn = rect(head.querySelector('.menu-btn'));
+  return { names: controls.map(c => (c.innerText.trim() || c.className).replace(/\\s+/g, ' ')),
+           height: Math.round(rect(head).height), oneRow: brand.top < btn.bottom && btn.top < brand.bottom,
+           wraps: controls.filter(c => rect(c).height > 60 || rect(c).right > innerWidth + 1 || rect(c).left < -1)
+                          .map(c => c.textContent.trim()),
+           inPhoto: hits.map(c => c.textContent.trim() || c.className),
+           photoControls: document.querySelectorAll('.cover-side a, .cover-side button').length,
+           over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+           expanded: head.querySelector('.menu-btn').getAttribute('aria-expanded'),
+           focus: document.activeElement.className }; }"""
+
+# Each picture tile: where the caption sits against the picture, and whether anything is
+# painted over the picture (hit-tested at its centre and just inside each corner).
+TILE_PROBE = """() => [...document.querySelectorAll('.tile-img')].map(t => {
+  const img = t.querySelector('img'), cap = t.querySelector('.cap');
+  img.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const r = img.getBoundingClientRect(), c = cap.getBoundingClientRect();
+  const pts = [[.5, .5], [.04, .04], [.96, .04], [.04, .96], [.96, .96]];
+  const force = document.createElement('style');
+  force.textContent = '* { pointer-events: auto !important; } .tile-img a::after { display: none !important; }';
+  document.head.appendChild(force);
+  const clear = pts.every(([x, y]) => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y) === img);
+  force.remove();
+  return { name: t.querySelector('h3').textContent.trim(), href: t.querySelector('a').getAttribute('href'),
+           src: img.getAttribute('src'), alt: img.getAttribute('alt'), what: t.querySelector('p').textContent.trim(),
+           loaded: img.complete && img.naturalWidth > 0, fit: getComputedStyle(img).objectFit,
+           capBelow: c.top >= r.bottom - 1, clear, chart: t.classList.contains('tile-chart'),
+           ratio: r.width / r.height, natural: img.naturalWidth / img.naturalHeight }; })"""
+
+# Text that runs past its own box or the screen. overflow: hidden hides this from
+# scrollWidth, so the text's own extent is measured.
+CLIPPED = """() => {
+  const out = [];
+  for (const el of document.querySelectorAll('h1, h2, h3, .n, .btn, .deck, .now li, figcaption, .brand, .tabs a')) {
+    if (!el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const text = range.getBoundingClientRect();
+    if (text.right > innerWidth + 1 || text.left < -1) out.push('off screen: ' + el.textContent.trim().slice(0, 24));
+    else if (getComputedStyle(el).display !== 'inline' && el.scrollWidth > el.clientWidth + 1)
+      out.push('past its box: ' + el.textContent.trim().slice(0, 24));
+  }
+  return out;
+}"""
 
 
 def status(url: str) -> tuple[int, str]:
@@ -76,9 +164,12 @@ def link_ok(base: str, href: str) -> tuple[bool, str]:
     return code == 200 and (not anchor or f'id="{anchor}"' in body), str(code)
 
 
+def squash(text: str | None) -> str:
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
 def open_home(browser, ctx_args: dict):
     ctx = browser.new_context(**ctx_args)
-    ctx.add_init_script("try { sessionStorage.setItem('wk.intro', '1') } catch (e) {}")
     page = ctx.new_page()
     errors, urls = [], []
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
@@ -87,47 +178,215 @@ def open_home(browser, ctx_args: dict):
     return ctx, page, errors, urls
 
 
-def check_try(rep: Report, browser, base: str, label: str, ctx_args: dict) -> None:
+def inside(inner: tuple, outer: tuple) -> bool:
+    return inner[0] >= outer[0] and inner[1] >= outer[1] and inner[2] <= outer[2] and inner[3] <= outer[3]
+
+
+def in_photo(part: list[float], crop: tuple) -> tuple:
+    """A box in fractions of a file, as fractions of the photograph the file was cut from."""
+    w, h = crop[2] - crop[0], crop[3] - crop[1]
+    return (crop[0] + part[0] * w, crop[1] + part[1] * h, crop[0] + part[2] * w, crop[1] + part[3] * h)
+
+
+def difference(source: Image.Image, crop: tuple, file: Image.Image) -> float:
+    """Mean difference between a file and a crop of the photograph, at the file's size."""
+    w, h = source.size
+    cut = source.crop((round(crop[0] * w), round(crop[1] * h), round(crop[2] * w), round(crop[3] * h)))
+    cut = cut.resize(file.size, Image.LANCZOS)
+    return sum(ImageStat.Stat(ImageChops.difference(cut, file)).mean) / 3
+
+
+def check_portrait_files(rep: Report) -> None:
+    photo = ROOT / "assets" / "me.jpg"
+    if not photo.exists():
+        rep.not_run("portrait files", "assets/me.jpg is not there")
+        return
+    source = Image.open(photo).convert("RGB")
+    rep.check("portrait: the whole face is inside the phone crop of the photograph", inside(FACE, PHONE_CROP),
+              f"face {FACE}, crop {PHONE_CROP}")
+    for name, crop in PORTRAIT_FILES.items():
+        path = ROOT / "assets" / name
+        if not path.exists():
+            rep.check(f"portrait: assets/{name} exists", False)
+            continue
+        file = Image.open(path).convert("RGB")
+        d = difference(source, crop, file)
+        rep.check(f"portrait: assets/{name} is the crop of me.jpg this check expects", d < SAME_PICTURE, f"mean difference {d:.1f}")
+    # Control: the same measure, with the crop box moved an eighth of the frame, must not match.
+    shifted = tuple(v + 0.125 for v in PHONE_CROP)
+    file = Image.open(ROOT / "assets" / "me-phone-400.webp").convert("RGB")
+    d = difference(source, shifted, file)
+    rep.check("control: a crop box moved an eighth of the frame does not match the phone file", d > 3 * SAME_PICTURE,
+              f"mean difference {d:.1f}")
+    small = max((ROOT / "assets" / n).stat().st_size for n in PORTRAIT_FILES if "phone" in n)
+    large = min((ROOT / "assets" / n).stat().st_size for n in PORTRAIT_FILES if "phone" not in n)
+    rep.check("portrait: every phone file is under half the size of the smallest desktop file", small * 2 < large,
+              f"largest phone file {small} bytes, smallest desktop file {large} bytes")
+
+
+def check_portrait(rep: Report, browser, base: str) -> None:
+    for label, args, phone in (("desktop", DESKTOP, False), ("phone", PHONE, True),
+                               ("phone at 3x", {**PHONE, "device_scale_factor": 3}, True)):
+        ctx, page, _, _ = open_home(browser, args)
+        page.goto(base + "/", wait_until="networkidle")
+        p = page.evaluate(PORTRAIT)
+        crop = PORTRAIT_FILES.get(p["src"]) if p else None
+        if not p or not p["loaded"] or crop is None:
+            rep.check(f"Home, {label}: the portrait loads from one of its four files", False, str(p))
+            ctx.close()
+            continue
+        rep.check(f"Home, {label}: the portrait is the {'phone' if phone else 'desktop'} file",
+                  ("phone" in p["src"]) == phone, p["src"])
+        shows = in_photo(p["shows"], crop)
+        rep.check(f"Home, {label}: the whole face is in the frame", p["fit"] == "cover" and inside(FACE, shows) and p["inside"],
+                  f"shows {tuple(round(v, 3) for v in shows)} of the photograph, face {FACE}, {p['width']}x{p['height']} px")
+        if phone:
+            rep.check(f"Home, {label}: the portrait is small, not a screen-tall block",
+                      p["height"] <= 0.2 * p["vh"] and p["width"] <= 0.4 * p["vw"], f"{p['width']}x{p['height']} px on {p['vw']}x{p['vh']}")
+        else:
+            # Control for the measure above: on a wide screen the portrait IS a big block.
+            rep.check(f"control, {label}: the portrait is large, so the phone measure can tell the two apart",
+                      p["height"] > 0.2 * p["vh"], f"{p['width']}x{p['height']} px on {p['vw']}x{p['vh']}")
+        ctx.close()
+
+
+def check_header(rep: Report, browser, base: str) -> None:
+    for label, w, h in NARROW:
+        ctx, page, errors, _ = open_home(browser, {"viewport": {"width": w, "height": h}, "is_mobile": True, "has_touch": True})
+        page.goto(base + "/", wait_until="networkidle")
+        page.evaluate("() => document.fonts.ready")
+        s = page.evaluate(HEADER)
+        if s is None:
+            rep.check(f"Home, {label} {w}px: a header with a Menu button, over a cover with a photo panel", False, "not found")
+            ctx.close()
+            continue
+        rep.check(f"Home, {label} {w}px: the header shows the name and Menu, nothing else",
+                  s["names"] == ["William Kim", "Menu"] and s["expanded"] == "false", str(s["names"]))
+        rep.check(f"Home, {label} {w}px: the header is one row and nothing in it wraps or runs off screen",
+                  s["oneRow"] and s["height"] <= 72 and not s["wraps"] and s["over"] <= 1,
+                  f"height {s['height']}, wraps {s['wraps']}, {s['over']} px over")
+        rep.check(f"Home, {label} {w}px: no link or button sits in the photo panel", s["photoControls"] == 0 and not s["inPhoto"],
+                  str(s["inPhoto"]))
+        page.click(".menu-btn")
+        page.wait_for_timeout(150)
+        o = page.evaluate(HEADER)
+        want = ["Home", "Work", "Demos", "Lab", "About", "Contact", "Quick view", "Search", "Dark theme"]
+        rep.check(f"Home, {label} {w}px: Menu opens the page links, Quick view, Search and the theme button",
+                  o["expanded"] == "true" and o["names"][2:] == want, str(o["names"]))
+        rep.check(f"Home, {label} {w}px: with the menu open, nothing wraps, runs off screen or sits in the photo panel",
+                  not o["wraps"] and o["over"] <= 1 and not o["inPhoto"], f"wraps {o['wraps']}, in photo {o['inPhoto']}")
+        # Search opens the palette, a dialog that owns Escape: the first Escape closes the
+        # palette and leaves the menu as it was, the second closes the menu.
+        page.click("#menu [data-palette-open]")
+        page.wait_for_selector("dialog[open]", timeout=4000)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(250)
+        d = page.evaluate(HEADER)
+        rep.check(f"Home, {label} {w}px: with Search open, Escape closes Search and leaves the menu open",
+                  page.locator("dialog[open]").count() == 0 and d["expanded"] == "true", f"menu expanded {d['expanded']}")
+        # Focus is put on a link inside the menu first. Straight after a click on Menu the
+        # button still has focus, and "focus returned" would pass with nothing returning it.
+        page.focus('#menu a[href="/about"]')
+        inside = page.evaluate("document.activeElement.getAttribute('href')")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        c = page.evaluate(HEADER)
+        rep.check(f"Home, {label} {w}px: Escape from a link in the menu closes it and returns focus to Menu",
+                  inside == "/about" and c["expanded"] == "false" and c["names"] == ["William Kim", "Menu"]
+                  and "menu-btn" in c["focus"], f"focus was on {inside}, now on {c['focus']!r}")
+        clipped = page.evaluate(CLIPPED)
+        rep.check(f"Home, {label} {w}px: no type is clipped or off screen", not clipped, "; ".join(clipped[:3]))
+        rep.check(f"Home, {label} {w}px: no console errors", not errors, str(errors[:3]))
+        ctx.close()
+    # Control: on a wide screen the links ARE in the header, so the scan above can see them.
+    ctx, page, _, _ = open_home(browser, DESKTOP)
+    page.goto(base + "/", wait_until="networkidle")
+    s = page.evaluate(HEADER) or {"names": []}
+    rep.check("control, desktop: the same scan finds the page links, Quick view and the theme button in the header",
+              "Quick view" in s["names"] and "Work" in s["names"] and len(s["names"]) >= 9, str(s["names"]))
+    ctx.close()
+    # From 960 px the tools sit over the cobalt column in white. They must fit inside it at
+    # every width down to the fold, or white type lands on the white cover.
+    for w in (960, 1024, 1140, 1280, 1920):
+        ctx, page, _, _ = open_home(browser, {"viewport": {"width": w, "height": 800}})
+        page.goto(base + "/", wait_until="networkidle")
+        page.evaluate("() => document.fonts.ready")
+        fit = page.evaluate("""() => { const r = e => e.getBoundingClientRect();
+            const side = r(document.querySelector('.cover-side')), nav = r(document.querySelector('.site-header nav'));
+            const tools = [...document.querySelectorAll('.site-header .tools > *')].map(r);
+            const main = r(document.querySelector('.cover-main'));
+            return { left: Math.round(Math.min(...tools.map(t => t.left)) - side.left),
+                     right: Math.round(side.right - Math.max(...tools.map(t => t.right))),
+                     nav: Math.round(main.right - nav.right), rows: new Set(tools.map(t => Math.round(t.top + t.height / 2))).size,
+                     over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }""")
+        rep.check(f"Home, {w}px: the header tools sit inside the cobalt column on one row, and the page links stay off it",
+                  fit["left"] >= 8 and fit["right"] >= 8 and fit["nav"] >= 8 and fit["rows"] == 1 and fit["over"] <= 1, str(fit))
+        ctx.close()
+
+
+def check_tiles(rep: Report, browser, base: str, label: str, ctx_args: dict, phone: bool) -> None:
     ctx, page, errors, urls = open_home(browser, ctx_args)
     page.goto(base + "/", wait_until="networkidle")
-    section = page.locator("#try")
+    section = page.locator("#work")
     if section.count() != 1:
-        rep.check(f"Home, {label}: a Try it yourself section", False, "no #try on Home")
+        rep.check(f"Home, {label}: a work section", False, "no #work on Home")
         ctx.close()
         return
-    rep.check(f"Home, {label}: the section sits right below the proof strip", page.evaluate(
-        "() => document.getElementById('facts').nextElementSibling === document.getElementById('try')"))
-    rep.check(f"Home, {label}: titled Try it yourself", section.locator("h2").first.inner_text().strip() == "Try it yourself")
-    section.scroll_into_view_if_needed()
-    page.wait_for_timeout(600)
+    rep.check(f"Home, {label}: the work tiles sit right below the cover", page.evaluate(
+        "() => document.querySelector('.cover').nextElementSibling === document.getElementById('work')"))
+    rep.check(f"Home, {label}: the section headline reads as picked", squash(section.locator("h2").first.inner_text()) == HEADLINE)
+    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")       # the lazy pictures load
+    page.wait_for_timeout(500)
     page.wait_for_load_state("networkidle")
-    cards = page.eval_on_selector_all("#try .demo-card", """cs => cs.map(c => ({
-        name: c.querySelector('h3')?.textContent.trim(), img: c.querySelector('img')?.getAttribute('src'),
-        alt: c.querySelector('img')?.getAttribute('alt'), what: c.querySelector('.what')?.textContent.trim(),
-        tryline: c.querySelector('.try')?.textContent.trim(), href: c.querySelector('a.btn')?.getAttribute('href'),
-        shown: c.getBoundingClientRect().height > 0 }))""")
-    rep.check(f"Home, {label}: three cards in order", [(c["name"], c["href"]) for c in cards] == CARDS, str(cards))
-    for c in cards:
-        rep.check(f"Home, {label}, card {c['name']}: a local still image with alt text, what it is, what to try",
-                  (c["img"] or "").startswith("/assets/") and c["img"].endswith(".webp") and bool(c["alt"])
-                  and bool(c["what"]) and (c["tryline"] or "").startswith("Try:") and c["shown"], str(c))
-    images = sorted(u.replace(base, "") for u in urls if u.endswith(".webp"))
-    rep.check(f"Home, {label}: the three card images load from this site",
-              images == sorted(c["img"] for c in cards), str(images))
-    more = page.locator('#try a[href="/demos"]')
-    rep.check(f"Home, {label}: ends with a See all demos link to /demos",
+    tiles = page.evaluate(TILE_PROBE)
+    rep.check(f"Home, {label}: three picture tiles in order", [(t["name"], t["href"]) for t in tiles] == TILES,
+              str([(t["name"], t["href"]) for t in tiles]))
+    for t in tiles:
+        rep.check(f"Home, {label}, {t['name']}: a local picture that loads, with alt text and what it is",
+                  (t["src"] or "").startswith("/assets/home/") and t["src"].endswith(".webp") and t["loaded"]
+                  and bool(t["alt"]) and bool(t["what"]), str({k: t[k] for k in ("src", "alt", "loaded")}))
+        if phone or t["chart"]:
+            rep.check(f"Home, {label}, {t['name']}: the caption is below the picture and nothing covers the picture",
+                      t["capBelow"] and t["clear"], f"caption below {t['capBelow']}, picture clear {t['clear']}")
+        if t["chart"]:
+            rep.check(f"Home, {label}, {t['name']}: the whole chart shows, nothing cropped",
+                      t["fit"] == "contain" or abs(t["ratio"] - t["natural"]) < 0.02,
+                      f"object-fit {t['fit']}, box {t['ratio']:.3f}, picture {t['natural']:.3f}")
+    shot = json.loads((ROOT / "tools" / "data" / "home_shots.json").read_text(encoding="utf-8"))["forecast"]["ground"]
+    ground = page.evaluate("getComputedStyle(document.querySelector('.tile-chart')).getPropertyValue('--ground').trim()")
+    rep.check(f"Home, {label}: the chart tile's ground is the colour recorded behind the chart when it was shot",
+              ground.lower() == shot.lower(), f"tile {ground}, shot record {shot}")
+    if not phone:
+        # Control for the phone rows: on a wide screen the caption does sit over the picture.
+        over = [t["name"] for t in tiles if not t["chart"] and not t["capBelow"] and not t["clear"]]
+        rep.check("control, desktop: the probe sees a caption over its picture, where the design puts one",
+                  len(over) == 2, str(over))
+    stats = page.eval_on_selector_all(".tile-num", """ts => ts.map(t => ({ n: t.querySelector('.n').textContent.replace(/\\s+/g, ' ').trim(),
+        href: t.querySelector('a').getAttribute('href'), small: t.querySelector('div p').textContent.trim(),
+        shown: t.getBoundingClientRect().height > 0 }))""")
+    rep.check(f"Home, {label}: three number tiles in order, each linking its case study",
+              [(s["n"], s["href"]) for s in stats] == STATS and all(s["shown"] for s in stats), str(stats))
+    royalty = next((s for s in stats if s["href"] == "/work/royalty"), None)
+    text = page.evaluate("document.querySelector('main').innerText")
+    rep.check(f"Home, {label}: the royalty number has no tilde, and the small text under it says about",
+              bool(royalty) and "~" not in text and royalty["n"] == "30m to 10m" and "about 30 minutes to about 10" in royalty["small"],
+              str(royalty))
+    counts = {s: text.count(s) for s in ONCE}
+    rep.check(f"Home, {label}: each stat appears once", all(c == 1 for c in counts.values()), str(counts))
+    more = page.locator('#work a[href="/demos"]')
+    rep.check(f"Home, {label}: the section ends with a See all demos link to /demos",
               more.count() == 1 and more.inner_text().strip() == "See all demos" and more.is_visible()
-              and page.evaluate("() => { const a = document.querySelector('#try a[href=\"/demos\"]'); "
-                                "return [...document.querySelectorAll('#try a')].pop() === a; }"))
+              and page.evaluate("() => { const a = document.querySelector('#work a[href=\"/demos\"]'); "
+                                "return [...document.querySelectorAll('#work a')].pop() === a; }"))
     code = [u for u in urls if DEMO_CODE.search(u)]
-    rep.check(f"Home, {label}: no demo code, model or frame loads", code == [] and page.evaluate(
-        "() => !document.querySelector('iframe')"), str(code[:3]))
+    rep.check(f"Home, {label}: no demo code, model, 3D library or frame loads", code == [] and page.evaluate(
+        "() => !document.querySelector('iframe, canvas, script[type=module], script[type=importmap]')"), str(code[:3]))
     rep.check(f"Home, {label}: no console errors", not errors, str(errors[:3]))
     ctx.close()
 
 
 def check_links(rep: Report, base: str) -> None:
-    for name, href in CARDS + [("See all demos", "/demos")]:
+    for name, href in TILES + STATS + [("See all demos", "/demos")]:
         ok, code = link_ok(base, href)
         rep.check(f"Home link {name}: answers 200 at {href}", ok, code)
 
@@ -151,10 +410,6 @@ def check_now(rep: Report, browser, base: str) -> None:
     page.close()
 
 
-def squash(text: str | None) -> str:
-    return re.sub(r"\s+", " ", text or "").strip()
-
-
 def static_text(url: str) -> str:
     """What the file itself says: visible text plus title, alt, aria-label and description."""
     parser = TextOf()
@@ -168,9 +423,10 @@ def check_role(rep: Report, browser, base: str) -> None:
     head = page.evaluate(HEAD_TAGS)
     for tag in ("title", "description", "ogTitle", "ogDescription"):
         rep.check(f"Home {tag}: says CRM Developer", "CRM Developer" in head[tag], head[tag][:90])
-    first = page.locator(".hero .status span").first
-    rep.check("Home hero: the first status line is the current title",
-              first.count() == 1 and squash(first.text_content()) == ROLE, squash(first.text_content()) if first.count() else "no status line")
+    deck = page.locator(".cover .deck")
+    said = squash(deck.first.text_content()) if deck.count() else "no deck"
+    rep.check("Home cover: the line under the headline opens with the current role, and puts the books in the past",
+              said.startswith("CRM Developer in IT at Ortho Molecular Products.") and "I closed the books" in said, said[:90])
     pages = site_pages()
     stale = []
     for url in pages:
@@ -226,9 +482,7 @@ def check_no_quantum(rep: Report, browser, base: str) -> None:
                                                      for i in ("grover", "quantum", "pqc", "mosca")))
     found = QUANTUM.findall(static_text("/"))
     rep.check("Home, the file: no quantum or Grover material", not found, str(found[:4]))
-    scene = (page_file("/").parent / "assets" / "hero" / "scene.js").read_text(encoding="utf-8")
-    rep.check("Home, the hero scene: no Grover stage", not re.search(r"grover", scene, re.I))
-    ctx, page, _, _ = open_home(browser, {"viewport": {"width": 1280, "height": 900}})
+    ctx, page, _, _ = open_home(browser, DESKTOP)
     page.goto(base + "/", wait_until="networkidle")
     page.evaluate("window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })")
     page.wait_for_timeout(600)
@@ -236,7 +490,7 @@ def check_no_quantum(rep: Report, browser, base: str) -> None:
         .map(e => [e.getAttribute('aria-label'), e.getAttribute('alt'), e.getAttribute('title')].join(' '))].join(' ')""")
     found = QUANTUM.findall(shown)
     rep.check("Home, rendered: no quantum or Grover material", len(shown) > 500 and not found, str(found[:4]))
-    lab_links = page.eval_on_selector_all('main a[href^="/lab"]', "as => as.map(a => a.getAttribute('href'))")
+    lab_links = page.eval_on_selector_all('a[href^="/lab"]', "as => as.map(a => a.getAttribute('href'))")
     rep.check("Home still links to the Lab", "/lab" in lab_links, str(lab_links))
     ctx.close()
 
@@ -247,9 +501,21 @@ def check_contact_line(rep: Report, browser, base: str) -> None:
     lead = squash(page.locator("main .page-head p").first.text_content())
     rep.check("/contact: the opening line reads as briefed", lead.startswith(TALK), lead[:100])
     rep.check("/contact: the description reads as briefed", TALK in page.evaluate(HEAD_TAGS)["description"])
+    main = squash(page.locator("main").text_content())
+    reach = page.eval_on_selector_all(".contact-list a", "as => as.map(a => a.getAttribute('href'))")
+    rep.check("/contact: no Open to chips, and the four contact links are still there",
+              page.locator(".open-to, .chips").count() == 0 and "Open to:" not in main and len(reach) == 4
+              and any(h.startswith("mailto:") for h in reach) and "/resume.pdf" in reach
+              and any("linkedin.com" in h for h in reach) and any("github.com" in h for h in reach), str(reach))
+    page.goto(base + "/about", wait_until="domcontentloaded")
+    about = squash(page.locator("main").text_content())
+    rep.check("/about: says Barrington, Illinois, and nothing about relocating",
+              "Barrington, Illinois." in about and not re.search(r"relocat", about, re.I))
     page.goto(base + "/", wait_until="domcontentloaded")
-    card = page.locator('main a[href="/contact"]').filter(has_text="Happy to talk")
-    rep.check("Home: the Contact entry reads as briefed", card.count() >= 1 and TALK in squash(card.first.text_content()))
+    block = page.locator("main .signoff")
+    rep.check("Home: the sign-off reads as briefed and links to Contact",
+              block.count() == 1 and TALK in squash(block.first.text_content())
+              and block.locator('a[href="/contact"]').count() == 1)
     page.close()
     pages = site_pages()
     old = [u for u in pages if OLD_TALK.lower() in static_text(u).lower()]
@@ -257,14 +523,18 @@ def check_contact_line(rep: Report, browser, base: str) -> None:
 
 
 def main() -> int:
-    rep = Report("Home: Try it yourself, Now, the One Website Project, the role, and no quantum on Home")
+    sys.stdout.reconfigure(encoding="utf-8")
+    rep = Report("Home: the cover, the portrait, the phone menu, the work tiles, Now, and the role")
+    check_portrait_files(rep)
     base, server = serve()
     try:
         check_links(rep, base)
         with sync_playwright() as p:
             browser = p.chromium.launch()
-            check_try(rep, browser, base, "desktop", {"viewport": {"width": 1280, "height": 900}})
-            check_try(rep, browser, base, "phone", PHONE)
+            check_portrait(rep, browser, base)
+            check_header(rep, browser, base)
+            check_tiles(rep, browser, base, "desktop", DESKTOP, phone=False)
+            check_tiles(rep, browser, base, "phone", PHONE, phone=True)
             check_now(rep, browser, base)
             check_role(rep, browser, base)
             check_no_quantum(rep, browser, base)

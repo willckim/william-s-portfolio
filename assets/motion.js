@@ -34,8 +34,6 @@
     M.lenis = lenis;
     if (lenis) anchors(lenis);
 
-    heroReveal();
-    story();
     titles();
     diagrams();
     sections();
@@ -53,7 +51,7 @@
     };
   });
 
-  // In-page links (Skip to content, the Lab's jump links, Skip the story) glide there
+  // In-page links (Skip to content, the Lab's jump links) glide there
   // with Lenis. The page's own CSS smooth scrolling is off while Lenis drives, because
   // two smoothers fight over any programmatic scroll (the tour's, the palette's). Like
   // a native jump, keyboard focus moves on to the target, so the next Tab starts there.
@@ -78,112 +76,6 @@
     }
     document.addEventListener("click", click);
     undo.push(function () { document.removeEventListener("click", click); });
-  }
-
-  // Home headline: split into lines and revealed line by line from under a mask, when
-  // the intro wipes away, or at once on a later visit. The headline is real text that
-  // painted first, so a reveal only ever runs where the words are already covered: under
-  // the intro, or held back by html.hl-pending (whose CSS failsafe shows them at 1.2 s;
-  // after that the reveal is skipped rather than hiding text a person can already see).
-  function heroReveal() {
-    var d = document.documentElement;
-    var copy = document.querySelector(".hero .copy"), h1 = copy && copy.querySelector("h1");
-    var intro = d.classList.contains("intro-on"), pending = d.classList.contains("hl-pending");
-    if (!h1 || !window.SplitText || !(intro || pending) || (pending && performance.now() > 1100)) {
-      d.classList.remove("hl-pending");
-      return;
-    }
-    var rest = copy.querySelectorAll(".status, .lede, .btn-row");
-    var started = false, lines = null;
-    SplitText.create(h1, {
-      type: "lines", mask: "lines", linesClass: "hl-line", autoSplit: true,
-      onSplit: function (self) {
-        lines = gsap.from(self.lines, { yPercent: 118, duration: 1.05, ease: "expo.out", stagger: 0.09, paused: !started });
-        return lines;
-      }
-    });
-    gsap.set(rest, { opacity: 0, y: 14 });   // opacity, not visibility: the buttons stay focusable
-    d.classList.remove("hl-pending");
-    var reveal = null;
-    function go() {
-      if (started) return;
-      started = true;
-      if (lines) lines.play();
-      reveal = gsap.to(rest, { opacity: 1, y: 0, duration: 0.8, ease: "power3.out", stagger: 0.07, delay: 0.3,
-                               clearProps: "opacity,visibility,transform" });
-    }
-    // Focus arriving before the reveal has played (a quick Tab after Skip) finishes it.
-    listen(copy, "focusin", function () {
-      go();
-      if (lines) lines.progress(1);
-      reveal.progress(1);
-    }, { once: true });
-    if (intro && !window.__introDone) document.addEventListener("intro:done", go, { once: true }); else go();
-  }
-
-  // Home story. The scroll scrubs one number, window.__story.stage, that the particle
-  // scene reads: each chapter's data-stage is the shape it shows when centred on
-  // screen, with a hold around each centre so a shape is readable before it moves on.
-  // Nothing is pinned. The captions reveal once, as they arrive.
-  function story() {
-    var story = document.getElementById("story"), cine = document.getElementById("cine");
-    if (!story || !cine) return;
-    var S = window.__story = { stage: 0 };
-    var anchors = [[0, 0]];
-    // [scroll position, stage] for each shape a chapter shows, centred on screen.
-    function centres(ch) {
-      var st = ch.getAttribute("data-stage").split(" ").map(Number);
-      var top = ch.getBoundingClientRect().top + window.scrollY, h = ch.offsetHeight, vh = window.innerHeight;
-      return st.map(function (v, k) {
-        return [top + h * (st.length === 1 ? 0.5 : (k + 0.5) / st.length) - vh / 2, v];
-      });
-    }
-    function measure() {
-      var list = [[0, 0]];
-      story.querySelectorAll(".chapter").forEach(function (ch) { list = list.concat(centres(ch)); });
-      anchors = list;
-    }
-    // Where a chapter's first shape is fully formed. The site tour lands here.
-    S.anchorOf = function (ch) { return Math.max(0, centres(ch)[0][0]); };
-    function stageAt(y) {
-      for (var i = 1; i < anchors.length; i++) {
-        var a = anchors[i - 1], b = anchors[i];
-        if (y <= b[0]) {
-          var u = Math.max(0, Math.min(1, (y - a[0]) / Math.max(1, b[0] - a[0])));
-          u = u < 0.2 ? 0 : u > 0.8 ? 1 : (u - 0.2) / 0.6;
-          return a[1] + (b[1] - a[1]) * u * u * (3 - 2 * u);
-        }
-      }
-      return anchors[anchors.length - 1][1];
-    }
-    var proxy = { p: 0 };
-    var tween = gsap.to(proxy, {
-      p: 1, ease: "none",
-      scrollTrigger: { trigger: cine, start: "top top", end: "bottom bottom", scrub: true, onRefresh: measure },
-      onUpdate: function () {
-        var st = tween.scrollTrigger;
-        if (!st) return;   // mid-revert (reduced motion switched on): the trigger is already gone
-        S.stage = stageAt(st.start + proxy.p * (st.end - st.start));
-      }
-    });
-    measure();
-    S.stage = stageAt(window.scrollY);
-
-    story.querySelectorAll(".ch-card").forEach(function (card) {
-      var title = card.querySelector(".ch-title");
-      var parts = card.querySelectorAll(".ch-n, .ch-big, .ch-label, .ch-go, .ch-mark, .btn-row");
-      var tl = gsap.timeline({ scrollTrigger: { trigger: card, start: "top 88%", once: true } });
-      // Opacity only, never visibility: a hidden link could not take keyboard focus.
-      // Focus arriving before the reveal finishes it at once.
-      tl.from(card, { opacity: 0, y: 30, duration: 0.7, ease: "power3.out" }, 0);
-      listen(card, "focusin", function () { finish(tl); });
-      if (title && window.SplitText) {
-        var split = SplitText.create(title, { type: "lines", mask: "lines", linesClass: "ch-line" });
-        tl.from(split.lines, { yPercent: 115, duration: 0.9, ease: "expo.out", stagger: 0.08 }, 0.05);
-        tl.eventCallback("onComplete", function () { split.revert(); });   // lines re-flow freely after
-      }
-      tl.from(parts, { opacity: 0, y: 16, duration: 0.6, ease: "power3.out", stagger: 0.06 }, 0.15);
-    });
   }
 
   // Focus arriving before a reveal has played finishes it on the spot. The trigger is
@@ -271,7 +163,7 @@
   }
 
   // Custom cursor, for a mouse only: a small dot that grows over links and shows a
-  // label ("View") over projects. It never takes pointer events, hides the moment a
+  // label ("Open") over Home's demo tiles. It never takes pointer events, hides the moment a
   // key is pressed so it can never sit over a focus ring, and steps aside for form
   // controls, dialogs and the tour, where the system cursor comes back.
   function cursor() {
@@ -293,7 +185,7 @@
       xTo(e.clientX); yTo(e.clientY);
       var t = e.target && e.target.closest ? e.target : null;
       var native = t && t.closest(NATIVE), link = !native && t && t.closest(LINKY);
-      var text = link && (link.getAttribute("data-cursor") || (link.closest(".proof") ? "View" : ""));
+      var text = link && (link.getAttribute("data-cursor") || "");
       dot.classList.toggle("is-hidden", !!native);
       dot.classList.toggle("is-link", !!link && !text);
       dot.classList.toggle("is-label", !!text);
@@ -335,7 +227,7 @@
   // Page transitions. Where the browser does cross-document View Transitions, the CSS
   // in style.css runs a ledger-line wipe and this does nothing. Elsewhere the same wipe
   // is played on an overlay before leaving: the page is covered left to right behind
-  // a moving green line, then the next page loads.
+  // a moving cobalt line, then the next page loads.
   function transitions() {
     if ("onpagereveal" in window && !window.__noViewTransitions) return;
     var wipe = document.createElement("div"), line = document.createElement("div");

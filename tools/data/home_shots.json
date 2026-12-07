@@ -1,0 +1,64 @@
+{
+ "apartment": {
+  "files": [
+   {
+    "bytes": 46426,
+    "file": "assets/home/apartment-1280.webp",
+    "height": 720,
+    "quality": 90,
+    "width": 1280
+   },
+   {
+    "bytes": 17342,
+    "file": "assets/home/apartment-640.webp",
+    "height": 360,
+    "quality": 90,
+    "width": 640
+   }
+  ],
+  "shot_at": "2026-12-07T01:25:50Z",
+  "source": "demos/lakeview at demo commit 3b2b8dd"
+ },
+ "forecast": {
+  "chart": "Monthly revenue, scenario against base plan",
+  "files": [
+   {
+    "bytes": 32830,
+    "file": "assets/home/forecast-1280.webp",
+    "height": 720,
+    "quality": 90,
+    "width": 1280
+   },
+   {
+    "bytes": 12880,
+    "file": "assets/home/forecast-640.webp",
+    "height": 360,
+    "quality": 90,
+    "width": 640
+   }
+  ],
+  "ground": "#12162a",
+  "shot_at": "2026-12-07T01:25:51Z",
+  "source": "the Lab's Construction Forecast, /lab#construction"
+ },
+ "quote": {
+  "files": [
+   {
+    "bytes": 36442,
+    "file": "assets/home/quote-1280.webp",
+    "height": 720,
+    "quality": 90,
+    "width": 1280
+   },
+   {
+    "bytes": 15340,
+    "file": "assets/home/quote-640.webp",
+    "height": 360,
+    "quality": 90,
+    "width": 640
+   }
+  ],
+  "shot_at": "2026-12-07T01:25:41Z",
+  "source": "demos/quote-engine at demo commit 312ad0b"
+ }
+}

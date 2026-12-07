@@ -1,7 +1,7 @@
 """Every deployed page: zero console errors, no failed requests, every external link 200.
 
-Pages are visited in both themes at desktop and phone width, and held long enough
-for the hero to start (it waits up to 2.5 s after load). External links are
+Pages are visited in both themes at desktop and phone width. On Home the portrait and
+the three tile pictures must load. External links are
 collected from the HTML and fetched with a browser user agent, following redirects.
 A link that returns 200 only after a redirect is reported with where it landed.
 
@@ -10,6 +10,7 @@ A link that returns 200 only after a redirect is reported with where it landed.
 
 from __future__ import annotations
 
+import html.parser
 import re
 import sys
 import urllib.error
@@ -39,12 +40,6 @@ def external_links() -> dict[str, list[str]]:
         # (canonical, preconnect) name origins and future URLs, not links.
         for href in re.findall(r'<(?:a|script)\b[^>]*?(?:href|src)="(https?://[^"]+)"', html):
             found.setdefault(href.replace("&amp;", "&"), []).append(url)
-        for m in re.findall(r'<script type="importmap">(.*?)</script>', html, re.S):
-            for href in re.findall(r'"(https://[^"]+\.js)"', m):
-                found.setdefault(href, []).append(url + " (import map)")
-    for js in ("assets/hero3d.js",):           # a script-loaded URL is a link too
-        for href in re.findall(r'"(https://[^"]+\.js)"', (ROOT / js).read_text(encoding="utf-8")):
-            found.setdefault(href, []).append(js)
     return found
 
 
@@ -70,8 +65,58 @@ def fetch(url: str) -> tuple[int | str, str]:
         return type(e).__name__, url
 
 
+PAIRED = ("div", "section", "main", "header", "footer", "nav", "ul", "ol", "aside", "figure", "article")
+
+
+class Nesting(html.parser.HTMLParser):
+    """Follows the container tags as a stack, so a close with no open and an open with no
+    close are both seen, even when a page has one of each and the counts come out equal."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.open: list[tuple[str, int]] = []
+        self.faults: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in PAIRED:
+            self.open.append((tag, self.getpos()[0]))
+
+    def handle_endtag(self, tag):
+        if tag not in PAIRED:
+            return
+        if self.open and self.open[-1][0] == tag:
+            self.open.pop()
+        else:
+            inside = f"inside <{self.open[-1][0]}> from line {self.open[-1][1]}" if self.open else "with nothing open"
+            self.faults.append(f"line {self.getpos()[0]}: </{tag}> {inside}")
+
+
+def unbalanced(markup: str) -> list[str]:
+    """Container tags that do not nest. A stray closing tag is dropped by the browser
+    without an error, and everything after it lands outside the page column: that happened
+    to Contact when a block was cut and its closing tag stayed."""
+    scan = Nesting()
+    scan.feed(markup)
+    scan.close()
+    return scan.faults + [f"line {line}: <{tag}> never closed" for tag, line in scan.open]
+
+
+def check_markup(rep: Report) -> None:
+    pages = site_pages()
+    bad = {url: unbalanced(page_file(url).read_text(encoding="utf-8")) for url in pages}
+    bad = {url: why for url, why in bad.items() if why}
+    rep.check(f"all {len(pages)} pages: every container tag that opens also closes, and none closes twice",
+              len(pages) >= 11 and not bad, str(bad))
+    stray = unbalanced("<main><div><p>x</p></div></div></main>")
+    both = unbalanced("<main><div><p>x</p></div></div><section><div><p>y</p></section></main>")   # equal counts
+    clean = unbalanced("<main><div><!-- </div> --><ul><li>x</li></ul><script>'</div>'</script></div></main>")
+    rep.check("control: the scan catches a stray closing tag, and a stray one beside a missing one, and passes a clean page",
+              len(stray) >= 1 and len(both) >= 2 and clean == [], f"{stray} | {both} | {clean}")
+
+
 def main() -> int:
     rep = Report("Pages and links")
+    check_markup(rep)
     base, server = serve()
     try:
         with sync_playwright() as p:
@@ -87,12 +132,23 @@ def main() -> int:
                             if r.status >= 400 else None)
                     page.goto(base + url, wait_until="networkidle")
                     if url == "/":
-                        # The hero starts on interaction or 2.5 s after load. Assert it did.
-                        page.wait_for_function("document.getElementById('stage').matches('.ready, .static')",
-                                               timeout=10000)
-                        rep.check(f"{scheme} {width}px /: the hero started (not the static fallback)",
-                                  page.evaluate("document.getElementById('stage').classList.contains('ready')"))
+                        # Home's pictures: the portrait is eager, the tiles below it are lazy,
+                        # so the page is scrolled to its end before they are counted.
+                        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+                        page.wait_for_timeout(400)
+                        page.wait_for_load_state("networkidle")
+                        pics = page.eval_on_selector_all("main img", "is => is.map(i => i.complete && i.naturalWidth > 0)")
+                        rep.check(f"{scheme} {width}px /: the portrait and the three tile pictures load",
+                                  len(pics) == 4 and all(pics), str(pics))
                     page.wait_for_timeout(500)
+                    if page.locator("main .page-head").count() and page.locator("main .ledger").count():
+                        # Graded on the page as laid out, not on its tags: each section starts on
+                        # the page column's left edge, where the page heading starts.
+                        edges = page.evaluate("""() => { const l = e => Math.round(e.getBoundingClientRect().left);
+                            return { head: l(document.querySelector('main .page-head')),
+                                     sections: [...document.querySelectorAll('main .ledger')].map(l) }; }""")
+                        rep.check(f"{scheme} {width}px {url}: every section starts on the page column, under the heading",
+                                  edges["head"] > 0 and all(x == edges["head"] for x in edges["sections"]), str(edges))
                     rep.check(f"{scheme} {width}px {url}: zero console errors, no failed requests",
                               not errors, "; ".join(errors[:3]))
                     page.close()

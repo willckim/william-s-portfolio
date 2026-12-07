@@ -5,16 +5,17 @@ the bottom, then hit-test a grid of points across the viewport. A point fails wh
 the topmost thing painted there belongs to a fixed or sticky element other than the
 page's own header, and a piece of content (text, a link, a control, an image) lies
 underneath it. Hit testing follows real paint order, so a layer behind the content
-(the Home stage behind the story) passes, and one on top of it does not.
+passes, and one on top of it does not.
 
 Pointer events are forced on for the probe only: an overlay with pointer-events: none
 still covers what is under it, and would otherwise be invisible to the hit test.
 
-Controls, so a pass means the probe could see: an injected fixed band over the
-content must be caught, and so must the Home stage with the rule that let it
-outlive the story (margin-bottom: -100vh on a sticky element) put back. Home is also
-probed just past the story, since its content after the story is taller than a screen
-and the old stage had scrolled away by the bottom: the control is graded there.
+Control, so a pass means the probe could see: an injected fixed band over the content
+must be caught. Home is also probed just past its cover, with the phone menu open
+where there is one: the open menu is part of the header and must be the only overlap.
+
+Home's sticky stage and scroll story were retired on 2026-12-06 (direction C), and the
+control that put the old stage's rule back went with them: there is no stage to break.
 
     py tests/check_layers.py
 """
@@ -86,21 +87,10 @@ BAND = """() => {
   document.body.appendChild(b);
 }"""
 
-# The rule that caused the bug: a sticky stage with a negative bottom margin, which
-# lets it stay stuck up to a screen past the end of the story.
-OLD_STAGE = """() => {
-  const s = document.createElement('style');
-  s.textContent = '.cine { display: block !important; } ' +
-    '.cine-stage { grid-area: auto !important; align-self: auto !important; margin-bottom: -100vh !important; }';
-  document.head.appendChild(s);
-}"""
-
-
 BOTTOM = "document.documentElement.scrollHeight - innerHeight"
-# Home, just past the scroll story: the story's bottom edge at the top of the screen, where
-# the proof strip and Try it yourself sit. A stage that outlives the story covers them here
-# even when the page goes on for more than a screen after them.
-PAST_STORY = "Math.min(document.getElementById('story').getBoundingClientRect().bottom + scrollY, " + BOTTOM + ")"
+# Home, just past the cover: the cover's bottom edge at the top of the screen, where the
+# work tiles begin.
+PAST_COVER = "Math.min(document.querySelector('.cover').getBoundingClientRect().bottom + scrollY, " + BOTTOM + ")"
 
 
 def to_bottom(page, target: str = BOTTOM) -> tuple[int, int]:
@@ -118,9 +108,8 @@ def to_bottom(page, target: str = BOTTOM) -> tuple[int, int]:
 
 
 def settle(page, url: str) -> None:
-    page.wait_for_function("!document.documentElement.classList.contains('intro-on')", timeout=8000)
-    if url == "/":
-        page.wait_for_function("document.getElementById('stage').matches('.ready, .static')", timeout=10000)
+    page.wait_for_load_state("networkidle")
+    page.evaluate("() => document.fonts.ready")
 
 
 def grade(rep: Report, name: str, page, expect_clear: bool, want: str = "", target: str = BOTTOM) -> None:
@@ -160,8 +149,12 @@ def main() -> int:
                         else:
                             grade(rep, f"{size} {scheme} {url}: only the header overlaps content", page, True)
                             if url == "/":
-                                grade(rep, f"{size} {scheme} /, just past the story: only the header overlaps content",
-                                      page, True, target=PAST_STORY)
+                                grade(rep, f"{size} {scheme} /, just past the cover: only the header overlaps content",
+                                      page, True, target=PAST_COVER)
+                                if size == "phone":
+                                    page.click(".menu-btn")
+                                    grade(rep, f"{size} {scheme} /, just past the cover, menu open: only the header "
+                                          "overlaps content", page, True, target=PAST_COVER)
                         page.close()
                     ctx.close()
 
@@ -175,13 +168,11 @@ def main() -> int:
                 page.evaluate(BAND)
                 grade(rep, f"control, {size} /about: an injected fixed band (pointer-events: none) is caught",
                       page, False, "div#probe-band")
-                # The content after the story is taller than a screen, so by the bottom the old
-                # stage has scrolled away. Just past the story it still covers the proof strip.
                 page.goto(base + "/", wait_until="load")
                 settle(page, "/")
-                page.evaluate(OLD_STAGE)
-                grade(rep, f"control, {size} /, just past the story: the old sticky stage (margin-bottom: -100vh) "
-                      "is caught", page, False, "div.cine-stage", target=PAST_STORY)
+                page.evaluate(BAND)
+                grade(rep, f"control, {size} /, just past the cover: an injected fixed band is caught",
+                      page, False, "div#probe-band", target=PAST_COVER)
                 ctx.close()
             browser.close()
     finally:

@@ -3,7 +3,7 @@
     py tools/demo_cards.py
 
 The /demos page shows a still image per demo and loads no demo code. The two 3D
-products reuse their posters (tools/demo_posters.py). The four Lab tools are
+products use the clean stills made for Home (tools/home_shots.py). The four Lab tools are
 captured here from the Lab itself, served the way the site serves it, cropped to
 16:9 and saved as WebP at 640 pixels wide into assets/cards/.
 """

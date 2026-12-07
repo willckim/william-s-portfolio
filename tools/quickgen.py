@@ -3,7 +3,7 @@
 Nothing here is retyped. Every fact is read from where the site already states it:
 the two roles, their dates and the CRM projects from the Work page, the five
 Staff Accountant items and their numbers from sitegen's CASES (the case studies' own
-data), the summary and proof strip from index.html, the products from the Work
+data), the summary and the numbers from Home's cover and tiles, the products from the Work
 page's Products table, credentials from About, and contact details from Contact.
 If a source page changes, `sitegen.py --check` reports /quick as stale.
 
@@ -44,14 +44,21 @@ def _all(rx: str, html: str, what: str, at_least: int = 1) -> list:
 
 
 def summary() -> tuple[list[str], str, list[tuple[str, str, str]]]:
+    """The status line, the opening paragraph and the numbers, all from Home: its title
+    (role and company), the portrait caption (where), the first Now line, the cover's
+    deck, and the number tiles."""
     home = _read("index.html")
-    status = _one(r'<div class="status">(.*?)</div>', home, "the hero status line").group(1)
-    lines = [_text(s) for s in _all(r"<span>(.*?)</span>", status, "status items", 3)]
-    lede = _text(_one(r'<p class="lede">(.*?)</p>', home, "the hero lede").group(1))
-    proof = _one(r'<section class="proof"[^>]*>(.*?)</section>', home, "the proof strip").group(1)
-    cells = _all(r'<a href="([^"]+)"[^>]*><span class="num">(.*?)</span><span class="label">(.*?)</span>',
-                 proof, "proof cells", 4)
-    return lines, lede, [(href, _text(n), _text(lbl)) for href, n, lbl in cells]
+    title = _text(_one(r"<title>(.*?)</title>", home, "Home's title").group(1)).split(" · ")
+    if len(title) != 3:
+        raise SystemExit(f"quickgen: expected Home's title as name, role, company, found {title}")
+    where = _text(_one(r'<figure class="portrait">.*?<figcaption>(.*?)</figcaption>', home, "the portrait caption").group(1))
+    now = _one(r'<ul class="now"[^>]*>(.*?)</ul>', home, "the Now list").group(1)
+    first = _one(r"<li><strong>(.*?)</strong><span>(.*?)</span></li>", now, "the first Now line")
+    lines = [title[1], f"{title[2]} · {where}", f"{_text(first.group(1))} {_text(first.group(2))}"]
+    lede = _text(_one(r'<p class="deck">(.*?)</p>', home, "the cover's deck").group(1))
+    cells = _all(r'<li class="tile tile-num[^"]*"[^>]*>\s*<p class="n">(.*?)</p>\s*<div>\s*<p>(.*?)</p>\s*<a href="([^"]+)"',
+                 home, "number tiles", 3)
+    return lines, lede, [(href, _text(n), _text(lbl)) for n, lbl, href in cells]
 
 
 def roles() -> tuple[list[tuple[str, str]], list[tuple[str, str, str, str]]]:
@@ -105,29 +112,29 @@ def contact() -> list[tuple[str, str, str]]:
 
 
 CSS = """
-:root{--bg:#f2f3f0;--card:#fbfbf9;--ink:#131517;--ink2:#3c4045;--ink3:#6a6f75;--rule:#c9ccc6;--accent:#1e6b47}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121416;--card:#1a1d20;--ink:#e9ebe7;--ink2:#c4c8c3;--ink3:#9aa09a;--rule:#3a3f44;--accent:#5cc28c}}
-@font-face{font-family:"IBM Plex Sans";font-weight:400 700;font-display:swap;src:url(/assets/fonts/ibm-plex-sans-latin.woff2) format("woff2")}
-@font-face{font-family:"IBM Plex Mono";font-weight:500;font-display:swap;src:url(/assets/fonts/ibm-plex-mono-500-latin.woff2) format("woff2")}
+:root{--bg:#ffffff;--card:#f4f5f9;--ink:#0a0a0f;--ink2:#33374a;--ink3:#5b6078;--rule:#d5d8e3;--accent:#1d3cff}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0b0e1c;--card:#12162a;--ink:#f3f4f8;--ink2:#c9cddc;--ink3:#9aa0b8;--rule:#2b3050;--accent:#8fa2ff}}
+@font-face{font-family:"Hanken Grotesk";font-weight:400 700;font-display:swap;src:url(/assets/fonts/hanken-grotesk.woff2) format("woff2")}
+@font-face{font-family:"Fraunces";font-weight:400 900;font-display:swap;src:url(/assets/fonts/fraunces.woff2) format("woff2")}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
 a{color:var(--ink);text-decoration-color:var(--accent);text-underline-offset:3px}
 a:hover{color:var(--accent)}
-a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .skip{position:absolute;left:-999px;top:8px;background:var(--ink);color:var(--bg);padding:8px 12px}
 .skip:focus{left:8px}
 .top,main,footer{max-width:760px;margin:0 auto;padding:0 20px}
 .top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;padding-top:18px;padding-bottom:14px;border-bottom:1px solid var(--rule)}
 .top strong{font-size:17px}
 .top nav{display:flex;gap:18px;font-size:15px}
-h1{font-size:34px;line-height:1.1;letter-spacing:-.02em;margin:28px 0 8px}
-h2{font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);margin:36px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--accent)}
+h1{font:900 44px/1 "Fraunces",Georgia,serif;letter-spacing:-.03em;margin:28px 0 10px}
+h2{font:900 24px/1.1 "Fraunces",Georgia,serif;letter-spacing:-.02em;margin:38px 0 10px;padding-bottom:8px;border-bottom:3px solid var(--accent)}
 h3{font-size:18px;margin:0}
 p{margin:0 0 10px}
 .status{color:var(--ink2);font-size:15px}
 ul{list-style:none;margin:0;padding:0}
 .proof li,.items>li{padding:12px 0;border-bottom:1px solid var(--rule)}
-.num{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-weight:500;color:var(--accent)}
+.num{font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent)}
 .proof .num{display:inline-block;min-width:8.5ch;margin-right:8px}
 .kind{color:var(--ink3);font-size:14px;margin:2px 0 6px}
 .role{margin:20px 0 0;font-size:15px;color:var(--ink2)}
@@ -193,10 +200,10 @@ def page(cases, favicon: str) -> str:
   <title>Quick view · William Kim</title>
   <meta name="description" content="William Kim on one page: summary, the CRM tools, the five accounting projects and their numbers, products, credentials, contact and résumé. Text only.">
   <link rel="canonical" href="https://www.williamckim.com/quick">
-  <meta name="theme-color" content="#f2f3f0">
+  <meta name="theme-color" content="#ffffff">
   <!-- Generated by tools/quickgen.py from the site's own pages. No JavaScript, by design. -->
   <link rel="icon" href="{favicon}" />
-  <link rel="preload" href="/assets/fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <style>{CSS}</style>
 </head>
 <body>

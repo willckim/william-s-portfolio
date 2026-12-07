@@ -8,9 +8,8 @@ adapter's page-as-tab mapping. Runs: desktop Chrome, desktop Firefox, a phone,
 reduced motion, dark mode, and one started from the Lab.
 
 Against the motion layer (assets/tour/tour-host.js):
-  - the tour waits for the preloader, finished or skipped
   - a step scrolls with Lenis, which pauses wheel scrolling until it lands
-  - the numbers step lands on its chapter's anchor, where 12h -> 10m is formed
+  - the numbers step lands with the whole 12h to 10m tile on screen
   - the spotlight stays on its target while the page scrolls under it
   - the first card on a new page waits for the ledger-line wipe to finish, and the
     page that is leaving draws no card during its wipe
@@ -20,6 +19,10 @@ Against the motion layer (assets/tour/tour-host.js):
 The recorder check is graded twice: against the deployed engine (must NOT record)
 and against the unpatched engine from a tour-engine checkout (MUST record), so a
 check that could not see the recorder at all would fail the second half.
+
+Home's preloader and scroll story were retired on 2026-12-06 (direction C). The rows
+that graded the tour against them (it waited for the preloader, the numbers step landed
+on its chapter's anchor) went with them. Step 2 now points at the 12h to 10m tile.
 
     py tests/check_tour.py            TOUR_ENGINE_SRC overrides the tour-engine checkout
 """
@@ -38,7 +41,7 @@ from sitekit import ROOT, Report, serve
 
 EXPECTED = [  # (page, card title) for the eight authored steps, in order
     ("home", "Who I am, in one line"),
-    ("home", "12h → 10m"),
+    ("home", "12h to 10m"),
     ("home", "Quick view"),
     ("home", "See the work"),
     ("work", "Start with Concur"),
@@ -49,7 +52,6 @@ EXPECTED = [  # (page, card title) for the eight authored steps, in order
 PAGE_OF = {"home": "/", "work": "/work", "case-concur": "/work/concur", "demos": "/demos", "lab": "/lab"}
 # A clone of willckim/tour-engine beside this repo in OneDrive, as PQC_DIR is for Mosca.
 SRC = os.environ.get("TOUR_ENGINE_SRC") or str(Path.home() / "OneDrive" / "tour-engine")
-NO_INTRO = "try { sessionStorage.setItem('wk.intro', '1') } catch (e) {}"
 ALIGN_PX = 1.5   # spotlight edge to target edge, net of the engine's 6px padding
 
 # Recorded on every page: whether it arrived with a view transition and when that
@@ -118,7 +120,6 @@ STATE = """() => {
   s.cardDuringWipe = window.__cardDuringWipe;
   const M = window.__motion || {};
   s.lenis = !!M.lenis; s.locked = !!(M.lenis && M.lenis.isLocked);
-  s.stage = window.__story ? window.__story.stage : null;
   s.y = window.scrollY;
   return s; }"""
 
@@ -180,7 +181,7 @@ def wait_card(page, last: tuple | None, ms: int = 15000) -> dict | None:
     return None
 
 
-def context(browser, width=1280, height=900, reduced=False, dark=False, phone=False, intro=False):
+def context(browser, width=1280, height=900, reduced=False, dark=False, phone=False):
     opts = {"viewport": {"width": width, "height": height},
             "reduced_motion": "reduce" if reduced else "no-preference",
             "color_scheme": "dark" if dark else "light"}
@@ -188,8 +189,6 @@ def context(browser, width=1280, height=900, reduced=False, dark=False, phone=Fa
         opts.update(is_mobile=True, has_touch=True, device_scale_factor=2)
     ctx = browser.new_context(**opts)
     ctx.add_init_script(WATCH)
-    if not intro:
-        ctx.add_init_script(NO_INTRO)
     return ctx
 
 
@@ -227,11 +226,11 @@ def drive(rep: Report, browser, base: str, label: str, start: str = "/", **kw) -
         dots.append(s["dot"])
         if (s["page"], s["title"]) in EXPECTED:
             authored.append((s["page"], s["title"]))
-        if s["title"] == EXPECTED[1][1]:             # the numbers chapter
-            story = page.evaluate("""() => { const ch = document.querySelector('#story .chapter[data-stage="2"]');
-                const c = ch.querySelector('.ch-card'); return { anchor: window.__story && window.__story.anchorOf
-                ? Math.round(window.__story.anchorOf(ch)) : null, shown: +getComputedStyle(c).opacity }; }""")
-            numbers = {**story, "stage": s["stage"], "y": round(s["y"])}
+        if s["title"] == EXPECTED[1][1]:             # the numbers tile
+            tile = page.evaluate("""() => { const t = document.querySelector('.tile[data-stat="expense"]'),
+                r = t.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom),
+                vh: innerHeight, says: t.querySelector('.n').textContent.replace(/\\s+/g, ' ').trim() }; }""")
+            numbers = {**tile, "y": round(s["y"])}
             page.mouse.move(640, 450)
             page.mouse.wheel(0, 260)                 # the page moves under the spotlight
             try:                                     # it has started to, before settling is asked
@@ -258,16 +257,16 @@ def drive(rep: Report, browser, base: str, label: str, start: str = "/", **kw) -
               f"{len(aligns)} cards, worst {max((a[1] for a in aligns if not isinstance(a[1], str)), default=None)}px {bad[:2]}")
     if numbers is None:
         rep.check(f"{label}: the numbers step was reached", False)
-    elif with_motion:
-        rep.check(f"{label}: the numbers step lands on its chapter anchor, 12h → 10m formed",
-                  numbers["anchor"] is not None and abs(numbers["y"] - numbers["anchor"]) <= 2
-                  and abs(numbers["stage"] - 2) < 0.01 and numbers["shown"] == 1, f"{numbers}")
-        rep.check(f"{label}: Lenis holds the wheel while a step scrolls", locked_mid is True, f"{locked_mid}")
     else:
-        rep.check(f"{label}: the numbers step shows its caption as plain content, no Lenis",
-                  numbers["shown"] == 1 and not (final or {}).get("lenis"), f"{numbers}")
+        rep.check(f"{label}: the numbers step lands with the whole 12h to 10m tile on screen",
+                  numbers["says"] == EXPECTED[1][1] and numbers["y"] > 100
+                  and numbers["top"] >= 0 and numbers["bottom"] <= numbers["vh"], f"{numbers}")
+        if with_motion:
+            rep.check(f"{label}: Lenis holds the wheel while a step scrolls", locked_mid is True, f"{locked_mid}")
+        else:
+            rep.check(f"{label}: reduced motion, no Lenis", not (final or {}).get("lenis"), f"{final and final.get('lenis')}")
     if scrolled is not None:
-        rep.check(f"{label}: scrolling under the numbers step, the spotlight stays on the card",
+        rep.check(f"{label}: scrolling under the numbers step, the spotlight stays on the tile",
                   abs(scrolled["moved"]) > 50 and scrolled["settled"] and scrolled["align"] is not None
                   and scrolled["align"] <= ALIGN_PX,
                   f"{scrolled}")
@@ -296,38 +295,6 @@ def drive(rep: Report, browser, base: str, label: str, start: str = "/", **kw) -
               page.evaluate("sessionStorage.getItem('tour.resume')") is None)
     rep.check(f"{label}: zero console errors", not errors, "; ".join(errors[:3]))
     ctx.close()
-
-
-def preloader(rep: Report, browser, base: str) -> None:
-    """Take the tour pressed while the preloader is up: nothing starts under it, and
-    the tour begins once it ends, on its own or by Skip.
-
-    Pressed from the keyboard once the page's scripts have run: the intro covers the
-    page, so a mouse cannot reach the button, and before DOMContentLoaded no button on
-    the site does anything yet. A press made earlier graded nothing about the intro."""
-    for how in ("finished", "skipped"):
-        ctx = context(browser, intro=True)
-        page = ctx.new_page()
-        page.goto(base + "/", wait_until="domcontentloaded")
-        page.focus(".hero [data-tour-start]")
-        page.keyboard.press("Enter")
-        if not page.evaluate("document.documentElement.classList.contains('intro-on')"):
-            rep.not_run(f"preloader {how}: Take the tour waits for it", "the intro had ended before the press")
-            ctx.close()
-            continue
-        early = []
-        for _ in range(4):
-            early.append(page.evaluate("""!document.documentElement.classList.contains('intro-on')
-                || !!(window.Tour && Tour.state().active)"""))
-            page.wait_for_timeout(60)
-        if how == "skipped":
-            page.click("#intro-skip")
-        s = wait_card(page, None, 6000)
-        timing = page.evaluate("[window.__intro && window.__intro.t1, window.__cardAt]")
-        ok = s is not None and s["title"] == EXPECTED[0][1] and not any(early) and timing[0] and timing[1] >= timing[0]
-        rep.check(f"preloader {how}: Take the tour waits for it, then starts at step 1", ok,
-                  f"card {s and s['title']!r}, intro ended {timing[0]}, card at {timing[1]}, started under it {any(early)}")
-        ctx.close()
 
 
 def skips(rep: Report, browser, base: str) -> None:
@@ -407,6 +374,8 @@ def copy(rep: Report, browser, base: str) -> None:
     page.click("[data-tour-start]")
     page.wait_for_function("window.Tour !== undefined && window.TourHost !== undefined")
     steps = page.evaluate("TourHost.steps.map(s => [s.title, s.body, s.targetName, s.instruction])")
+    tile = page.evaluate("""() => { const t = document.querySelector('.tile[data-stat="expense"]');
+        return t ? [t.querySelector('.n').textContent.replace(/\\s+/g, ' ').trim(), t.querySelector('div p').textContent.trim()] : null; }""")
     ctx.close()
     words = " ".join(w for s in steps for w in s if w)
     rep.check("step text: no em dash and no semicolon", len(steps) == len(EXPECTED) and not re.search("[—;]", words),
@@ -421,9 +390,8 @@ def copy(rep: Report, browser, base: str) -> None:
     words_n = {7: "Seven", 8: "Eight", 9: "Nine", 4: "four", 5: "five", 6: "six"}
     said = f"{words_n.get(len(steps), len(steps))} steps across {words_n.get(len(PAGE_OF), len(PAGE_OF))} pages"
     rep.check("the Lab states the tour's real length", said in (ROOT / "lab.html").read_text(encoding="utf-8"), said)
-    rep.check("step 2 quotes the proof strip exactly",
-              steps[1][0] == "12h → 10m" and steps[1][1].rstrip(".") in
-              (ROOT / "index.html").read_text(encoding="utf-8"), steps[1][1][:40])
+    rep.check("step 2 quotes the tile it points at exactly, number and small text",
+              tile is not None and [steps[1][0], steps[1][1]] == tile and tile[0] == EXPECTED[1][1], f"{tile}")
 
 
 def recorder_runs(browser, base: str, engine_body: str | None) -> dict:
@@ -489,8 +457,6 @@ def main() -> int:
                 guarded("dark mode", chrome, drive, rep, chrome, base, "dark mode", dark=True)
             if run("lab"):
                 guarded("from the Lab", chrome, drive, rep, chrome, base, "desktop, from the Lab's Try it", start="/lab")
-            if run("preloader"):
-                guarded("preloader", chrome, preloader, rep, chrome, base)
             if run("skip"):
                 guarded("skip", chrome, skips, rep, chrome, base)
             if run("palette"):

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Copilot for Accounting · Guardrail Card</title>
 <meta name="description" content="One page reference card: what belongs to deterministic tools, what belongs to Copilot, the four non-negotiables, the data rule, and the 20 second prompt template." />
-<meta name="theme-color" content="#f5f1ea" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f5f1ea'/%3E%3Cpath d='M6 9l5 15 5-10 5 10 5-15' fill='none' stroke='%23b6451a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<meta name="theme-color" content="#ffffff" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231D3CFF'/%3E%3Cpath d='M6 9l5 15 5-10 5 10 5-15' fill='none' stroke='%23FFFFFF' stroke-width='3.4' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E" />
 <meta name="robots" content="noindex" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -20,13 +20,13 @@
   @page { size: Letter; margin: 0.5in; }
 
   :root {
-    --bg: #f5f1ea;
-    --bg-elev: #efeae0;
-    --ink: #19170f;
-    --ink-2: #2b2820;
-    --muted: #6a6557;
-    --line: #19170f1a;
-    --accent: #b6451a;
+    --bg: #ffffff;
+    --bg-elev: #f4f5f9;
+    --ink: #0a0a0f;
+    --ink-2: #33374a;
+    --muted: #5b6078;
+    --line: #0a0a0f1a;
+    --accent: #1d3cff;
     --sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --serif: "Instrument Serif", "Times New Roman", serif;
     --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -34,7 +34,7 @@
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
-    background: #e6e1d7;
+    background: #e9ecf4;
     color: var(--ink);
     font-family: var(--sans);
     font-size: 16px;
@@ -193,16 +193,16 @@
   .print-bar {
     width: 720px; max-width: 100%; margin: 0 auto 14px;
     display: flex; align-items: center; justify-content: space-between; gap: 14px;
-    font-family: var(--mono); font-size: 11px; color: #57534a;
+    font-family: var(--mono); font-size: 11px; color: #4a4f63;
   }
   .print-bar button {
     font: 500 11px/1 var(--mono); letter-spacing: 0.06em;
     padding: 9px 16px; border-radius: 999px;
-    border: 1px solid #19170f33; background: var(--bg); color: var(--ink);
+    border: 1px solid #0a0a0f33; background: var(--bg); color: var(--ink);
     cursor: pointer;
   }
   .print-bar button:hover { border-color: var(--ink); }
-  .print-bar a { border-bottom: 1px solid #19170f33; }
+  .print-bar a { border-bottom: 1px solid #0a0a0f33; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
   /* ---------- PRINT ---------- */

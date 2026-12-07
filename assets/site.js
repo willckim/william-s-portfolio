@@ -1,12 +1,19 @@
 // williamckim.com · shared behavior (no dependencies)
 (function () {
-  // Mobile menu
+  // Phone menu: one button folds away the page links, Quick view, Search and the theme
+  // button. Escape closes it and hands focus back, unless a dialog is open and owns the key.
   var btn = document.querySelector(".menu-btn");
-  var tabs = document.querySelector(".tabs");
-  if (btn && tabs) {
-    btn.addEventListener("click", function () {
-      var open = tabs.classList.toggle("open");
+  var menu = document.getElementById("menu");
+  if (btn && menu) {
+    var setMenu = function (open) {
+      menu.classList.toggle("open", open);
       btn.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    btn.addEventListener("click", function () { setMenu(!menu.classList.contains("open")); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape" || !menu.classList.contains("open") || document.querySelector("dialog[open]")) return;
+      setMenu(false);
+      btn.focus();
     });
   }
 
@@ -75,22 +82,16 @@
       wasActive = on;
     }, 400);
   }
-  // A tour asked for while the preloader is still up starts when it has finished or
-  // been skipped. The engine would refuse it until then and say nothing on screen.
-  function afterIntro(f) {
-    if (document.documentElement.classList.contains("intro-on")) document.addEventListener("intro:done", f, { once: true });
-    else f();
-  }
   document.querySelectorAll("[data-tour-start]").forEach(function (b) {
     b.addEventListener("click", function () {
       launcher = b;
-      loadTour(function () { afterIntro(function () { Tour.start(); }); });
+      loadTour(function () { Tour.start(); });
     });
   });
   try { if (sessionStorage.getItem("tour.resume")) loadTour(); } catch (e) { /* storage blocked: no resume */ }
 
   // Theme. The head script already applied a stored choice before paint. This keeps
-  // the toggle, the browser's theme-color and the hero in step with it, and follows
+  // the toggle, the browser's theme-color and the Work previews in step with it, and follows
   // the system setting live for anyone who has not chosen.
   var docEl = document.documentElement;
   var darkMq = window.matchMedia("(prefers-color-scheme: dark)");

@@ -1,9 +1,11 @@
 """Light and dark themes: WCAG 2.1 AA on every page in both, and the toggle holds.
 
 1. Token pairs, read live from each theme's computed custom properties: every
-   accent on the page, on a raised card and on its own tint, and ink and muted ink
-   on the page and cards, at 4.5:1 or better. This covers SVG text too, which axe
-   does not grade.
+   data colour on the page, on a raised card and on its own tint, ink and muted ink
+   on the page and cards, and the one brand colour both ways: cobalt as text or a
+   line (--accent) on every ground it is used on, and the text that sits on a cobalt
+   or ink block. All at 4.5:1 or better. This covers SVG text too, which axe does
+   not grade.
 2. axe-core, full WCAG 2.1 A and AA rules, on every deployed page in both themes,
    and again with the command palette open and with a tour card showing.
 3. The toggle: it flips the theme, persists across a reload, overrides the system
@@ -40,7 +42,8 @@ def ratio(a: str, b: str) -> float:
 
 
 def tokens(page) -> dict:
-    names = ["bone", "surface", "ink", "ink-2", "ink-3", "on-accent"] + \
+    names = ["bone", "bone-2", "surface", "ink", "ink-2", "ink-2-soft", "ink-3", "on-accent",
+             "accent", "accent-2", "cobalt", "on-cobalt", "cobalt-2", "block", "on-block"] + \
         [a for x in ACCENTS for a in (x, x + "-2")]
     return page.evaluate("""names => { const s = getComputedStyle(document.documentElement);
         return Object.fromEntries(names.map(n => [n, s.getPropertyValue('--' + n).trim()])); }""", names)
@@ -51,15 +54,18 @@ def pairs(t: dict) -> list[tuple[str, str]]:
     out += [("ink", a + "-2") for a in ACCENTS] + [("ink-2", a + "-2") for a in ACCENTS]
     for a in ACCENTS:
         out += [(a, "bone"), (a, "surface"), (a, a + "-2"), ("on-accent", a)]
+    # Direction C: the brand colour as text, the blocks, and ink on the quiet ground.
+    out += [("accent", bg) for bg in ("bone", "surface", "bone-2", "accent-2")]
+    out += [("on-cobalt", "cobalt"), ("on-block", "block"), ("ink", "cobalt-2"), ("ink-2", "cobalt-2")]
+    out += [(fg, "bone-2") for fg in ("ink", "ink-2", "ink-2-soft")] + [("ink-2-soft", "bone"), ("ink-2-soft", "surface")]
     return out
 
 
-SETTLED = """() => !document.documentElement.classList.contains('intro-on')
-    && !(window.gsap && gsap.globalTimeline.getChildren(true, true, false).some(t => t.isActive()))"""
+SETTLED = """() => !(window.gsap && gsap.globalTimeline.getChildren(true, true, false).some(t => t.isActive()))"""
 
 
 def axe(page, context: str | None = None) -> list[str]:
-    # Contrast is graded on the page at rest: after the intro, with no reveal mid-fade.
+    # Contrast is graded on the page at rest, with no reveal mid-fade.
     # A page that never settles fails here on the timeout rather than being skipped.
     page.wait_for_function(SETTLED, timeout=8000)
     page.add_script_tag(path=str(AXE))

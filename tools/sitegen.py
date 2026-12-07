@@ -15,7 +15,6 @@ names. "What I'd do next" is a proposal, phrased as one.
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 from html import escape
@@ -33,12 +32,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # ---------------------------------------------------------------- header -----
 NAV = (
-    ("home", "/", "ledger", "Home"),
-    ("work", "/work", "blueprint", "Work"),
-    ("demos", "/demos", "teal", "Demos"),
-    ("lab", "/lab", "amber", "Lab"),
-    ("about", "/about", "violet", "About"),
-    ("contact", "/contact", "coral", "Contact"),
+    ("home", "/", "Home"),
+    ("work", "/work", "Work"),
+    ("demos", "/demos", "Demos"),
+    ("lab", "/lab", "Lab"),
+    ("about", "/about", "About"),
+    ("contact", "/contact", "Contact"),
 )
 
 PAGES = {  # file -> the nav tab it sits under
@@ -52,23 +51,27 @@ PAGES = {  # file -> the nav tab it sits under
 
 
 def header(current: str) -> str:
+    """The one header. On a phone everything but the name folds behind Menu: the page
+    links, Quick view, Search and the theme button, so nothing in it can wrap."""
     items = "\n".join(
-        f'          <li><a href="{href}" data-accent="{accent}"'
+        f'            <li><a href="{href}"'
         f'{" aria-current=" + chr(34) + "page" + chr(34) if key == current else ""}>{label}</a></li>'
-        for key, href, accent, label in NAV)
+        for key, href, label in NAV)
     return f'''<header class="site-header">
     <div class="wrap">
-      <a class="brand" href="/"><span class="mark" aria-hidden="true">WK</span><span class="brand-name">William Kim</span><span class="sub">Finance × Engineering</span></a>
-      <button class="menu-btn" aria-expanded="false" aria-controls="nav">{BARS}<span class="menu-label">Menu</span></button>
-      <nav aria-label="Primary">
-        <ul class="tabs" id="nav">
+      <a class="brand" href="/">William Kim</a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu">{BARS}<span class="menu-label">Menu</span></button>
+      <div class="menu" id="menu">
+        <nav aria-label="Primary">
+          <ul class="tabs" id="nav">
 {items}
-        </ul>
-      </nav>
-      <div class="tools">
-        <a class="quick-link" href="/quick">Quick view</a>
-        <button class="search-btn" type="button" data-palette-open aria-keyshortcuts="Control+K Meta+K">{GLASS}<span class="search-label">Search</span><kbd>Ctrl K</kbd></button>
-        <button class="theme-btn" type="button" data-theme-toggle aria-pressed="false"><span class="sr-only">Dark theme</span>{SUN}{MOON}</button>
+          </ul>
+        </nav>
+        <div class="tools">
+          <a class="quick-link" href="/quick">Quick view</a>
+          <button class="search-btn" type="button" data-palette-open aria-keyshortcuts="Control+K Meta+K">{GLASS}<span class="search-label">Search</span><kbd>Ctrl K</kbd></button>
+          <button class="theme-btn" type="button" data-theme-toggle aria-pressed="false"><span class="sr-only">Dark theme</span>{SUN}{MOON}</button>
+        </div>
       </div>
     </div>
   </header>'''
@@ -82,8 +85,9 @@ THEME_SCRIPT = ('<script>(function(){var d=document.documentElement,t=null;try{t
                 'd.setAttribute("data-theme-resolved",t||(matchMedia("(prefers-color-scheme: dark)").matches'
                 '?"dark":"light"))})();</script>')
 VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">'
-PRELOAD = ('<link rel="preload" href="/assets/fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" '
-           'crossorigin>')
+FONTS = ("hanken-grotesk", "fraunces")     # the text face, then the display face
+PRELOAD = "\n  ".join(f'<link rel="preload" href="/assets/fonts/{f}.woff2" as="font" type="font/woff2" crossorigin>'
+                      for f in FONTS)
 SCRIPT_RX = re.compile(r'<script src="(/assets/[^"]+)"></script>')   # every site script is deferred
 SUN = ('<svg class="sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" '
        'stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 '
@@ -115,48 +119,14 @@ MOTION_SCRIPTS = "\n  ".join(
      for path, sri in MOTION_LIBS] + ['<script src="/assets/motion.js" defer></script>'])
 SITE_JS = '<script src="/assets/site.js" defer></script>'
 
-# three.js for the Home hero, as ES modules through an import map. three.module.min.js
-# imports the unminified ./three.core.js, so that URL is remapped to the minified core.
-# Every file the hero can load carries its hash under "integrity".
-THREE_BASE = CDN + "three@0.186.1/"
-THREE_FILES = (
-    ("build/three.module.min.js", "sha384-EU5UWigB3OuXjAXooUegndJSqYber3YSJHDoMZs6rV96yY/ol/B4W8logw4CKWkA"),
-    ("build/three.core.min.js", "sha384-ktZslgpl0L71WZcQ5wKV96Z04i9QSjtmiU/kYpjDQSfJ5NJ8B79qDF63oNTbQySl"),
-    ("examples/jsm/postprocessing/EffectComposer.js",
-     "sha384-9Rdp95mYHRj8gGxPz4TqkDaCUh8rd67b7V5slkjz7GA9uNXtykhptQdEPPOocbUn"),
-    ("examples/jsm/postprocessing/RenderPass.js",
-     "sha384-uXlYrFHzQTAiW5xsJFs0kB/Pym7jA0qunZ+aS1V25CJ1MjaKbgNQv5SjoEzNoa4F"),
-    ("examples/jsm/postprocessing/UnrealBloomPass.js",
-     "sha384-J699EvlO1FVuoaUhw+StnAgeSEEK6d2YjxWcmFt5WIQznsMXDgyfAY5Q4F7fhSgn"),
-    ("examples/jsm/postprocessing/OutputPass.js",
-     "sha384-3IFYrRLOw90S3gt5Xi3JVTJrETpklthjLSmnmeyqxQmh1knUIaGPwbRsk35kgNoW"),
-    ("examples/jsm/postprocessing/Pass.js", "sha384-927X5fcqlqKPsXZV1w3tv5BZx797OXX3D/TDJk0FHwJd12z58B5aqS77g5LZoprI"),
-    ("examples/jsm/postprocessing/MaskPass.js",
-     "sha384-5MFlCMNYgjI2KQDXH12DjwyKtWiXRsrFMMGKIP3pCQemWtt1INLwPKwZDF0TEKG9"),
-    ("examples/jsm/postprocessing/ShaderPass.js",
-     "sha384-0DjIyth2/18aCmCo4x7GEOqSJTu3uNx5ptRg+rlkZ7zs9MlNfUXVEhbUuzVzglaG"),
-    ("examples/jsm/shaders/CopyShader.js", "sha384-Hxod3deUgRexb42wOr+7J8ySu/QNr1oXlCfY9bivrSKBseng+R34eirHq/Rvvxee"),
-    ("examples/jsm/shaders/LuminosityHighPassShader.js",
-     "sha384-pJrfb1+CmauCtIjocA5YIJaosvBlTpTYBJLn6km9pktlMGoyTXhviuXjgzV2jcns"),
-    ("examples/jsm/shaders/OutputShader.js", "sha384-7B5u2okAR4bArb4emcYnTiZPFpV3wPNvV3ZY9xre0xp3cNKs2TeaYiOyMDa/bDAi"),
-)
-IMPORT_MAP = ('<script type="importmap">' + json.dumps({
-    "imports": {
-        "three": THREE_BASE + "build/three.module.min.js",
-        "three/addons/": THREE_BASE + "examples/jsm/",
-        THREE_BASE + "build/three.core.js": THREE_BASE + "build/three.core.min.js",
-    },
-    "integrity": {THREE_BASE + path: sri for path, sri in THREE_FILES},
-}, separators=(",", ":")) + "</script>")
-
 HEADER_RX = re.compile(r'<header class="site-header">.*?</header>', re.S)
 QUANTUM_RX = re.compile(r"<!-- gen:quantum -->.*?<!-- /gen:quantum -->", re.S)
 CONSTRUCTION_RX = re.compile(r"<!-- gen:construction -->.*?<!-- /gen:construction -->", re.S)
 
 FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E"
-           "%3Crect width='32' height='32' rx='7' fill='%23f5f1ea'/%3E%3Cpath d='M6 9l5 15 5-10 5 10 "
-           "5-15' fill='none' stroke='%23b6451a' stroke-width='3' stroke-linecap='round' "
-           "stroke-linejoin='round'/%3E%3C/svg%3E")
+           "%3Crect width='32' height='32' fill='%231D3CFF'/%3E%3Cpath d='M6 9l5 15 5-10 5 10 "
+           "5-15' fill='none' stroke='%23FFFFFF' stroke-width='3.4' stroke-linecap='square' "
+           "stroke-linejoin='miter'/%3E%3C/svg%3E")
 
 # ----------------------------------------------------------- case studies -----
 
@@ -517,9 +487,6 @@ def expected() -> dict[Path, str]:
         text = SCRIPT_RX.sub(r'<script src="\1" defer></script>', text)
         if PRECONNECT not in text:
             text = text.replace(PRELOAD, PRELOAD + "\n  " + PRECONNECT)
-        if name == "index.html" and IMPORT_MAP not in text:
-            text = re.sub(r'<script type="importmap">.*?</script>\n  ', "", text, flags=re.S)
-            text = text.replace(PRECONNECT, PRECONNECT + "\n  " + IMPORT_MAP)
         if MOTION_SCRIPTS not in text:
             if text.count(SITE_JS) != 1:
                 raise SystemExit(f"{name}: expected one site.js tag to anchor the motion scripts")
@@ -535,7 +502,7 @@ def expected() -> dict[Path, str]:
     out[ROOT / "assets" / "lab" / "pqc-data.js"] = labgen.pqc_js()
     out[ROOT / "assets" / "lab" / "construction-data.js"] = constructiongen.construction_js()
     out[ROOT / "quick.html"] = quickgen.page(CASES, FAVICON)
-    urls = ([href for _, href, _, _ in NAV] + [f"/work/{c.slug}" for c in CASES + productgen.CASES]
+    urls = ([href for _, href, _ in NAV] + [f"/work/{c.slug}" for c in CASES + productgen.CASES]
             + ["/copilot", "/quick"])
     out[ROOT / "sitemap.xml"] = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
