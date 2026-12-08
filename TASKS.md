@@ -186,7 +186,10 @@ deployed on Vercel with clean URLs. Not deployed: this file, `tools/`, `tests/`,
         while. The server now keeps connections alive (60 requests on 6 connections) and shutdown() closes
         the listening socket and every open connection. tests/check_harness.py grades it (four rows seen
         failing first). `py tests/run_all.py` runs the whole suite in one go and logs to tests/shots/.
-  - [ ] Merge to main, push, verify live, Lighthouse on the live site.
+  - [x] Merged to main and pushed (f31f5d8, 2026-12-07). Live: 23 of 23 rows on www.williamckim.com (the
+        cover and portrait at three sizes, tiles, the phone menu, the demo address, the tour's first two
+        steps, all 16 pages answering 200). Lighthouse on the live site, mobile, median of three: Home
+        100/100/100/100, Work 100/100/100/100, Demos 99/100/100/100, every gated page 99 or 100.
 
 ## Decided (2026-10-05)
 - No more history rewrites. History keeps the old Prairie Ridge workbook (name, OneDrive id)
