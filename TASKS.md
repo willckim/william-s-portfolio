@@ -165,7 +165,27 @@ deployed on Vercel with clean URLs. Not deployed: this file, `tools/`, `tests/`,
     rows, check_pages' import map and hero3d scans, and all of check_proto. Replaced by: check_home (cover,
     portrait, phone menu, tiles, stats), check_motion home() (the headline or portrait is the largest paint
     within 1.5 s with the CDN stalled, Tab reaches all 13 stops in order).
-  - [ ] Owner looks at the four Home screenshots (desktop and phone, light and dark) before the merge to main.
+  - [x] Owner looked at the four Home screenshots (2026-12-07): "Looks good", with four fixes on Home, below.
+  - [x] Fix 1, number tiles: the text sits right under the number and no tile is stretched. On wide screens
+        the Quote Engine tile stands beside "12h to 10m" and "95 to 97%" stacked to its height, the apartment
+        and the forecast sit side by side, and "30m to 10m" is a band with its text beside it. Page order is
+        unchanged, so phones and the keyboard meet the tiles in the same order as before.
+  - [x] Fix 2, Quote Engine picture: re-shot with the pergola set 20 ft by 16 ft and the camera wheeled in
+        nine notches from the demo's Isometric view (tools/home_shots.py). It fills about 61% of the width,
+        up from about 45%, whole. Every picture now has its caption under it at every width, so nothing is
+        laid over a picture anywhere (this replaces the caption card noted under item 3 above).
+  - [x] Fix 3, desktop cover: the headline starts in the top quarter of the screen and the buttons end at
+        about 625 px on a 1366 by 768 screen. The cover is at most 820 px tall and the headline gives way
+        to a short screen. Graded at 1366 by 768, 633 and 600 (what a browser leaves of that screen).
+  - [x] Fix 4, portrait: it runs the height of the cobalt column, about two thirds of the column's area
+        (was about 40%). The frame is never narrower than about half its height, so the crop from the
+        middle of the 4 by 5 file cannot reach the face. Graded at four desktop sizes.
+  - [x] The demo town stays "Exampleville, IL 00000" (owner, 2026-12-07).
+  - [x] The buffer errors in back-to-back runs came from the checks: tests/sitekit.py answered in HTTP/1.0,
+        one TCP connection per request (572 for check_tour), and Windows holds each closed connection for a
+        while. The server now keeps connections alive (60 requests on 6 connections) and shutdown() closes
+        the listening socket and every open connection. tests/check_harness.py grades it (four rows seen
+        failing first). `py tests/run_all.py` runs the whole suite in one go and logs to tests/shots/.
   - [ ] Merge to main, push, verify live, Lighthouse on the live site.
 
 ## Decided (2026-10-05)
