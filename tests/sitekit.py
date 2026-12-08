@@ -4,6 +4,12 @@ vercel.json sets cleanUrls: true and trailingSlash: false, so /work serves work.
 /work/concur serves work/concur.html, and /work.html redirects to /work. The server
 here does the same, so a check that passes locally is testing the URLs that deploy.
 
+The server keeps connections alive, as the host does, so a browser sends a whole check's
+requests over a handful of connections. It used to open one per request, and Windows
+holds each closed connection for a while: run back to back, the checks piled up enough
+of them that a few rows failed with net::ERR_NO_BUFFER_SPACE. shutdown() closes the
+listening socket and every connection still open. tests/check_harness.py grades both.
+
 Every check prints PASS, FAIL or NOT RUN per line and exits non-zero on any FAIL.
 A check that cannot see its subject reports NOT RUN, never PASS.
 """
@@ -15,6 +21,7 @@ import gzip
 import io
 import os
 import http.server
+import socket
 import socketserver
 import sys
 import threading
@@ -43,8 +50,21 @@ def site_pages() -> list[str]:
 
 
 class CleanUrlHandler(http.server.SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"   # connections are kept alive, so every answer states its length
+    timeout = 30                    # seconds an idle connection is kept before the server drops it
+    # Headers and body go out as two writes. With Nagle's algorithm the second can wait on the
+    # client's delayed acknowledgement. Measured here on 2026-12-07 it made no difference (0.7 ms
+    # a request with, 0.6 without), so this is for machines where it does.
+    disable_nagle_algorithm = True
+
     def log_message(self, *args):  # quiet
         pass
+
+    def redirect(self, location: str) -> None:
+        self.send_response(308)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
@@ -56,18 +76,15 @@ class CleanUrlHandler(http.server.SimpleHTTPRequestHandler):
             target = path[: -len(".html")]
             if target.endswith("/index"):
                 target = target[: -len("index")]
-            self.send_response(308)
-            self.send_header("Location", target or "/")
-            self.end_headers()
+            self.redirect(target or "/")
             return None
         if path != "/" and path.endswith("/"):
-            self.send_response(308)
-            self.send_header("Location", path.rstrip("/"))
-            self.end_headers()
+            self.redirect(path.rstrip("/"))
             return None
-        disk = ROOT / path.lstrip("/")
-        # /work serves work.html even though a work/ folder exists beside it.
-        if path != "/" and (not disk.exists() or disk.is_dir()):
+        disk = (ROOT / path.lstrip("/")).resolve()
+        # /work serves work.html even though a work/ folder exists beside it. A path that
+        # leaves the site's folder is not looked up at all: the stock handler answers it.
+        if path != "/" and disk.is_relative_to(ROOT) and (not disk.exists() or disk.is_dir()):
             html = disk.parent / (disk.name + ".html")
             if html.exists():
                 query = urlsplit(self.path).query
@@ -84,7 +101,7 @@ class CleanUrlHandler(http.server.SimpleHTTPRequestHandler):
         fs = self.translate_path(self.path)
         if not os.path.isfile(fs) or not fs.endswith((".html", ".css", ".js", ".json", ".svg")):
             return None
-        body = gzip.compress(open(fs, "rb").read())
+        body = gzip.compress(Path(fs).read_bytes())
         self.send_response(200)
         self.send_header("Content-Type", self.guess_type(fs))
         self.send_header("Content-Encoding", "gzip")
@@ -96,6 +113,48 @@ class CleanUrlHandler(http.server.SimpleHTTPRequestHandler):
 class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+
+    def __init__(self, *args, **kwargs):
+        self.accepted = 0                           # connections accepted so far
+        self.dropped = 0                            # answers cut short by a dropped or stalled connection
+        self._open: set[socket.socket] = set()      # and those not yet closed
+        self._lock = threading.Lock()
+        super().__init__(*args, **kwargs)
+
+    def get_request(self):
+        request, address = super().get_request()
+        with self._lock:
+            self.accepted += 1
+            self._open.add(request)
+        return request, address
+
+    def shutdown_request(self, request):
+        with self._lock:
+            self._open.discard(request)
+        super().shutdown_request(request)
+
+    def handle_error(self, request, client_address):
+        """A browser that drops a connection mid-answer is not worth a traceback, since a browser
+        does that whenever a page is left while it loads. It is counted, so a check can see it."""
+        if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            with self._lock:
+                self.dropped += 1
+        else:
+            super().handle_error(request, client_address)
+
+    def shutdown(self):
+        """Stop serving, close the listening socket, and end every connection still open.
+        Each one is shut down, not closed, so the thread reading it sees the end of the
+        stream and closes it in the ordinary way."""
+        super().shutdown()
+        self.server_close()
+        with self._lock:
+            left = list(self._open)
+        for request in left:
+            try:
+                request.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass        # the client closed it first
 
 
 def serve(handler_class: type[CleanUrlHandler] = None) -> tuple[str, _Server]:
