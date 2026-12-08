@@ -44,21 +44,23 @@
  "quote": {
   "files": [
    {
-    "bytes": 36442,
+    "bytes": 34436,
     "file": "assets/home/quote-1280.webp",
     "height": 720,
     "quality": 90,
     "width": 1280
    },
    {
-    "bytes": 15340,
+    "bytes": 14706,
     "file": "assets/home/quote-640.webp",
     "height": 360,
     "quality": 90,
     "width": 640
    }
   ],
-  "shot_at": "2026-12-07T01:25:41Z",
-  "source": "demos/quote-engine at demo commit 312ad0b"
+  "pergola": "20 ft by 16 ft",
+  "shot_at": "2026-12-08T00:11:10Z",
+  "source": "demos/quote-engine at demo commit 312ad0b",
+  "view": "Isometric, 9 wheel notches in"
  }
 }

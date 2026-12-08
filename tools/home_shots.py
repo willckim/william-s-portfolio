@@ -5,13 +5,15 @@
 
 Output, in assets/home/, is <name>-1280.webp (1280x720) and <name>-640.webp (640x360):
 
-    quote       the 3D Quote Engine's pergola at sunset with the outdoor kitchen: the canvas only
+    quote       the 3D Quote Engine's pergola at sunset with the outdoor kitchen, set 20 ft wide
+                and moved in on until it fills most of the frame: the canvas only
     apartment   the Apartment Walkthrough Studio's dollhouse view: the canvas only
     forecast    the first chart of the Lab's Construction Forecast with its legend, whole, mounted
                 on the panel's own background colour with a margin all round
 
 Both demos lay their controls over the canvas, so the controls are hidden for the shot. The render
-is not touched: the camera is moved with the mouse, as a visitor would move it. The forecast's
+is not touched: the pergola is sized with the demo's own sliders and the camera is moved with
+the mouse and the demo's own view button, as a visitor would move it. The forecast's
 colours are read from the page when it is shot and never written here, and its ground colour is
 recorded for the tile behind it. Requests to anything but the local servers are refused, so a
 shoot sends nothing out. tools/data/home_shots.json records what was written, when, and from what.
@@ -57,6 +59,9 @@ SIZES = ((1280, 720), (640, 360))
 BUDGET = {1280: 90_000, 640: 30_000}    # bytes aimed for: the quality is lowered until a picture fits, down to 62
 QUALITIES = range(90, 58, -4)
 MARGIN = 48                             # px at 1280 wide, least space round the chart. The 640 is the same picture, so 24
+QUOTE_SIZE = {"width": 20, "length": 16}    # ft, on the demo's sliders: wide across the frame, as the picture is
+QUOTE_ZOOM = 9                          # wheel notches in from the Isometric view, which frames the pergola small
+QUOTE_PAN = (10, -22)                   # px, a right-button drag that centres it after the zoom
 APARTMENT_TILT = (0, 6)                 # px, a drag that looks a few degrees further down: the backdrop's edge leaves the top corners
 APARTMENT_ZOOM = 6                      # wheel notches in from the studio's opening view
 APARTMENT_PAN = (24, -25)               # px, a right-button drag that centres the building after the other two
@@ -113,12 +118,21 @@ def press(button: Locator, on: bool) -> None:
         button.click()
 
 
-def drag(page: Page, by: tuple[int, int], button: str) -> None:
-    page.mouse.move(*OPEN_GROUND)
+def drag(page: Page, by: tuple[int, int], button: str, start: tuple[float, float] = OPEN_GROUND) -> None:
+    page.mouse.move(*start)
     page.mouse.down(button=button)
-    page.mouse.move(OPEN_GROUND[0] + by[0], OPEN_GROUND[1] + by[1], steps=10)
+    page.mouse.move(start[0] + by[0], start[1] + by[1], steps=10)
     page.mouse.up(button=button)
     frames(page, 30)
+
+
+def slide(slider: Locator, value: int) -> None:
+    """Set a range input the way dragging it does: the value, then the events a drag sends."""
+    slider.evaluate("""(input, value) => { input.value = value;
+                       for (const kind of ['input', 'change']) input.dispatchEvent(new Event(kind, { bubbles: true })); }""",
+                    str(value))
+    if slider.input_value() != str(value):
+        raise SystemExit(f"quote: the slider did not take {value}, it reads {slider.input_value()}")
 
 
 def png(data: bytes) -> Image.Image:
@@ -126,8 +140,10 @@ def png(data: bytes) -> Image.Image:
 
 
 def quote(browser: Browser, base: str) -> Shot:
-    """At 900 px wide the demo stacks its panel under a stage that is 16:9 to within a few pixels, so the
-    demo's own camera frames the whole pergola for the picture and nothing has to be cropped off it."""
+    """At 900 px wide the demo stacks its panel under a stage that is 16:9 to within a few pixels, so nothing
+    has to be cropped off the picture. The demo's own views stand well back from the pergola, which left it
+    small in the tile, so the pergola is set wide and the camera is wheeled in until it fills most of the
+    frame, whole. The camera has to come to rest before the wheel: a wheel during its glide is thrown away."""
     el = "custom-quote-builder"
     with page_at(browser, base, 900, 900) as page:
         page.goto(f"{base}/demos/quote-engine")
@@ -136,13 +152,27 @@ def quote(browser: Browser, base: str) -> Shot:
         page.locator(f'{el} input[data-addon="outdoorKitchen"]').check()
         press(page.locator(f'{el} [data-lighting="sunset"]'), True)
         press(page.locator(f'{el} [data-action="dims"]'), False)     # its own switch: the measuring lines are in the canvas
+        for field, feet in QUOTE_SIZE.items():
+            slide(page.locator(f'{el} input[data-field="{field}"]'), feet)
+        frames(page, 30)
+        page.locator(f'{el} [data-camera="isometric"]').click()
+        frames(page, 120)
         canvas = page.locator(f"{el} canvas").first
         canvas.evaluate("c => c.scrollIntoView({ block: 'end' })")   # clear of the demo page's sticky header
         veil(page, el, ".qb-toolbar, .qb-hint { visibility: hidden !important; }"
                        " .qb-root, .qb-stage { border-radius: 0 !important; }")    # the frame's round corners show the page
+        frames(page, 60)
+        box = canvas.bounding_box()
+        middle = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        for _ in range(QUOTE_ZOOM):
+            page.mouse.move(*middle)
+            page.mouse.wheel(0, -100)
+            frames(page, 60)
+        drag(page, QUOTE_PAN, "right", start=(box["x"] + 40, box["y"] + box["height"] - 30))    # open patio, no pergola under it
         page.mouse.move(2, 2)
         frames(page, 90)
-        return Shot(png(canvas.screenshot()), {})
+        return Shot(png(canvas.screenshot()), {"pergola": " by ".join(f"{feet} ft" for feet in QUOTE_SIZE.values()),
+                                               "view": f"Isometric, {QUOTE_ZOOM} wheel notches in"})
 
 
 def apartment(browser: Browser, base: str) -> Shot:

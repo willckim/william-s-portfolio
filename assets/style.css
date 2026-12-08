@@ -200,16 +200,28 @@ body.home main { padding: 0; }
    A magazine cover. The headline fills the left two thirds. A cobalt column runs the
    full height on the right and holds the portrait. On a wide screen the header lies
    over the cover, so its tools sit on the cobalt. */
-.cover { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); min-height: min(100vh, 940px); min-height: min(100svh, 940px); }
+.cover { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); min-height: min(100vh, 820px); min-height: min(100svh, 820px); }
 .cover-main { display: flex; flex-direction: column; padding: 72px var(--gutter) clamp(28px, 5vh, 56px); }
-.cover-side { display: flex; flex-direction: column; padding: 72px var(--gutter) clamp(28px, 5vh, 56px) clamp(20px, 2.4vw, 36px); background: var(--cobalt); color: var(--on-cobalt); }
-.cover h1 { font: 900 clamp(52px, 9.2vw, 176px)/.9 var(--display); letter-spacing: -.035em; margin: auto 0 0; padding-top: 6vh; text-wrap: balance; }
+.cover-side { container-type: inline-size; display: flex; flex-direction: column; padding: 72px var(--gutter) clamp(28px, 5vh, 56px) clamp(20px, 2.4vw, 36px); background: var(--cobalt); color: var(--on-cobalt); }
+/* The headline starts high: whatever height is spare goes one part above it and two parts
+   below the buttons, so the buttons end well above the fold on a short laptop screen. The
+   type also gives way to a short screen, never to less than three lines' worth of room. */
+.cover-main::before { content: ""; flex: 1 1 0; }
+.cover-main::after { content: ""; flex: 2 1 0; }
+.cover h1 { font: 900 clamp(52px, 9.2vw, 176px)/.9 var(--display); letter-spacing: -.035em; margin: 0; text-wrap: balance; }
 .deck { max-width: 34em; margin: clamp(22px, 3.4vh, 40px) 0 0; font-size: clamp(18px, 1.5vw, 22px); line-height: 1.45; }
 .cover .btn-row { margin-top: 26px; }
-.portrait { margin: auto 0 0; }
-.portrait img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; }
+.portrait { margin: 0; }
+.portrait img { display: block; width: 100%; object-fit: cover; }
 .portrait figcaption { margin-top: 12px; font-size: 15px; }
 @media (min-width: 960px) {
+  .cover h1 { font-size: clamp(52px, min(9.2vw, 18vh), 176px); font-size: clamp(52px, min(9.2vw, 18svh), 176px); }
+  /* The portrait runs the height of the column, under the header's tools. The picture is
+     cropped to the frame from its centre, where the face is, and the frame is never
+     narrower than about half its height, so the crop cannot reach the face. */
+  .portrait { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; }
+  .portrait picture { position: relative; display: block; flex: 1 1 0; min-height: 0; max-height: 190cqw; }
+  .portrait img { position: absolute; inset: 0; height: 100%; }
   body.home .site-header { position: absolute; left: 0; right: 0; background: none; border-bottom: 0; }
   body.home .site-header .wrap { max-width: none; }
   body.home .tools { color: var(--on-cobalt); }
@@ -221,14 +233,11 @@ body.home main { padding: 0; }
 .work-tiles { padding: clamp(56px, 9vw, 128px) var(--gutter) 0; }
 .work-tiles h2 { font: 900 clamp(40px, 6vw, 104px)/.92 var(--display); letter-spacing: -.03em; margin: 0 0 clamp(24px, 3.4vw, 48px); max-width: 12em; }
 .tiles { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 24px); list-style: none; margin: 0; padding: 0; }
-.tile { position: relative; min-height: clamp(280px, 34vw, 520px); display: flex; }
-.t1 { grid-column: span 8; } .t2 { grid-column: span 4; }
-.t3 { grid-column: span 4; } .t4 { grid-column: span 8; }
-.t5 { grid-column: span 7; } .t6 { grid-column: span 5; }
+.tile { position: relative; grid-column: 1 / -1; display: flex; flex-direction: column; }
 
-.tile-img { background: var(--bone-2); overflow: hidden; isolation: isolate; }
-.tile-img img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; }
-.tile-img .cap { align-self: flex-end; max-width: min(30em, 86%); padding: 18px 22px 20px; background: var(--bone); color: var(--ink); }
+/* A picture always shows whole, with its caption under it. Nothing is laid over a picture. */
+.tile-img img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.tile-img .cap { padding: 14px 0 10px; }
 .tile-img h3 { font: 900 clamp(26px, 2.8vw, 44px)/1 var(--display); letter-spacing: -.02em; margin: 0 0 8px; }
 .tile-img p { margin: 0 0 12px; font-size: 16px; line-height: 1.45; color: var(--ink-2-soft); }
 .tile-img a { font-weight: 700; font-size: 16px; }
@@ -237,19 +246,14 @@ body.home main { padding: 0; }
   .tile-img:has(a:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
   .tile-img a:focus-visible { outline: none; }
 }
-/* A picture that fills its frame keeps the caption off it: the whole picture sits above
-   its caption at every width. The apartment is one (the panel cut into the building). */
-.tile-whole { flex-direction: column; }
-.tile-whole img { position: static; z-index: auto; height: auto; aspect-ratio: 16 / 9; }
-.tile-whole .cap { align-self: stretch; max-width: none; flex: 1; }
 /* A chart is never cropped either, and sits on its own ground. */
 /* --ground is the colour behind the chart in the picture itself, as tools/home_shots.py
    recorded it in tools/data/home_shots.json, so the tile and the picture meet with no seam. */
-.tile-chart { --ground: #12162a; flex-direction: column; background: var(--ground); }
-.tile-chart img { position: static; z-index: auto; height: auto; aspect-ratio: 16 / 9; object-fit: contain; }
-.tile-chart .cap { align-self: stretch; max-width: none; flex: 1; }
+.tile-chart { --ground: #12162a; }
+.tile-chart img { object-fit: contain; background: var(--ground); }
 
-.tile-num { flex-direction: column; justify-content: space-between; padding: clamp(20px, 2.4vw, 34px); background: var(--bone-2); color: var(--ink); }
+/* A number tile is as tall as what it says: the text sits right under the number. */
+.tile-num { padding: clamp(20px, 2.4vw, 34px); background: var(--bone-2); color: var(--ink); }
 .tile-num.on-cobalt { background: var(--cobalt); color: var(--on-cobalt); }
 .tile-num.on-block { background: var(--block); color: var(--on-block); }
 .tile-num .n { font: 900 clamp(54px, 7.2vw, 132px)/.88 var(--display); letter-spacing: -.04em; margin: 0; }
@@ -257,6 +261,21 @@ body.home main { padding: 0; }
 .tile-num p { margin: 18px 0 14px; font-size: 17px; line-height: 1.45; max-width: 24em; }
 .tile-num a { font-weight: 700; font-size: 16px; }
 .tiles-more { margin: clamp(20px, 2.6vw, 36px) 0 0; font-weight: 700; font-size: 18px; }
+/* Wide screens: the Quote Engine beside two numbers stacked to its height, then the other
+   two pictures side by side, then the last number as a band, its text beside it. The
+   tiles keep their page order, so the keyboard and a phone meet them in the same order. */
+@media (min-width: 960px) {
+  .t1 { grid-column: 1 / span 8; grid-row: 1 / span 2; }
+  .t2 { grid-column: 9 / span 4; grid-row: 1; }
+  .t3 { grid-column: 9 / span 4; grid-row: 2; }
+  .t4 { grid-column: 1 / span 5; grid-row: 3; }
+  .t5 { grid-column: 6 / span 7; grid-row: 3; }
+  .t6 { grid-column: 1 / -1; grid-row: 4; flex-direction: row; align-items: center; gap: clamp(24px, 3.4vw, 56px); }
+  .t6 .n { flex: none; white-space: nowrap; }
+  .t6 .n small { display: inline; }
+  .t6 div { flex: 1; min-width: 0; }
+  .t6 p { margin-top: 0; max-width: 46em; }
+}
 
 /* ---------- Home: the sign-off, one cobalt block ---------- */
 .signoff { margin-top: clamp(56px, 9vw, 128px); padding: clamp(48px, 7vw, 104px) var(--gutter); background: var(--cobalt); color: var(--on-cobalt);
@@ -275,17 +294,10 @@ body.home .site-footer .wrap { max-width: none; }
   .cover h1 { font-size: clamp(52px, 15.5vw, 120px); padding-top: 7vh; }
   /* The portrait is a small square beside its caption, not a screen-tall block. */
   .cover-side { padding: 18px var(--gutter); }
-  .portrait { margin: 0; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; align-items: center; }
-  .portrait img { aspect-ratio: 1; }
+  .portrait { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; align-items: center; }
+  .portrait img { height: auto; aspect-ratio: 1; }
   .portrait figcaption { margin: 0; font-size: 16px; line-height: 1.4; }
-  .tile, .t1, .t2, .t3, .t4, .t5, .t6 { grid-column: 1 / -1; }
-  /* Captions sit below their pictures, so every picture shows whole. */
-  .tile-img { min-height: 0; flex-direction: column; overflow: visible; background: none; }
-  .tile-img img { position: static; z-index: auto; height: auto; aspect-ratio: 16 / 9; }
-  .tile-img .cap { align-self: stretch; max-width: none; padding: 14px 0 10px; background: none; }
-  .tile-chart { background: none; }
-  .tile-chart img { background: var(--ground); }
-  .tile-num { min-height: 0; padding-top: 30px; padding-bottom: 26px; }
+  .tile-num { padding-top: 30px; padding-bottom: 26px; }
   .tile-num .n { font-size: clamp(60px, 19vw, 132px); }
   .signoff { grid-template-columns: 1fr; }
   .now li { flex-direction: column; gap: 2px; }

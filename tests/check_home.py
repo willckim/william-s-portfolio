@@ -15,12 +15,20 @@ measured from a source the page is not, never read off the page under test:
   from. It is a fact about how the files were made, so it is graded here against
   the pixels: the crop of me.jpg must match the phone file, and a shifted box must
   not (the control).
+- Brief of 2026-12-07 (the owner's notes on the first screenshots): no big empty gap
+  between a number and its text on desktop, the caption card never over the Quote
+  Engine picture, the headline moved up so the buttons show without scrolling on a
+  1366 by 768 laptop, and the photo filling more of the cobalt column. The numbers
+  that turn those into rows (LAPTOP, TOP_QUARTER, BARS, FILLS, NEAR, UNUSED) are this
+  check's reading of that brief, written before the page was changed, and each row
+  was seen failing on the page as it stood.
 - Brief of 2026-10-20: the three Now lines and the One Website Project wording.
 - Brief of 2026-12-06 (role): CRM Developer, IT, November 2026 to present, and before
   that Staff Accountant, March 2026 to November 2026.
 
-What this does NOT grade: whether the face box was measured well (a person has to look
-at the screenshots for that), and whether the briefs' facts are true. The résumé is the
+What this does NOT grade: whether the face box was measured well, or how much of its
+picture the pergola fills (a person has to look at the screenshots for both), and
+whether the briefs' facts are true. The résumé is the
 only second source for those, and it is a PDF this check does not read.
 
 Each stat appears once on Home. Home loads no demo code, no 3D library and no frame:
@@ -70,6 +78,15 @@ HEAD_TAGS = """() => ({ title: document.title,
 DESKTOP = {"viewport": {"width": 1280, "height": 900}}
 PHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True}
 NARROW = (("small phone", 320, 640), ("phone", 390, 844), ("tablet", 768, 1024))
+WIDE = ((960, 800), (1280, 900), (1366, 768), (1920, 1080))     # the desktop layout, from its narrowest
+# A 1366 by 768 laptop. The screen itself, then what a browser leaves of it under its own
+# bars and the taskbar (about 135 px), then the same with a bookmarks bar as well.
+LAPTOP = ((1366, 768), (1366, 633), (1366, 600))
+BARS = 100              # px. On the full 768 the buttons end at least this far above the bottom
+TOP_QUARTER = 0.25      # the headline starts in this share of the screen, at most
+FILLS = 0.60            # the portrait takes at least this share of the cobalt column
+NEAR = 64               # px, the most between a number and its text
+UNUSED = 0.25           # the most of a number tile's height that may hold nothing
 
 # The portrait. All boxes are (left, top, right, bottom) in fractions of assets/me.jpg.
 FACE = (0.285, 0.102, 0.683, 0.522)          # hairline to chin, ear to ear, measured by eye
@@ -89,6 +106,8 @@ PORTRAIT = """() => {
   const fig = img.closest('.cover-side').getBoundingClientRect();
   return { src: img.currentSrc.split('/').pop(), width: Math.round(r.width), height: Math.round(r.height),
            fit: getComputedStyle(img).objectFit, loaded: img.complete && img.naturalWidth > 0,
+           centred: getComputedStyle(img).objectPosition === '50% 50%',     // "shows" below assumes it
+           column: Math.round(fig.width * fig.height),
            shows: [(1 - w) / 2, (1 - h) / 2, (1 + w) / 2, (1 + h) / 2],
            inside: r.left >= fig.left - 1 && r.right <= fig.right + 1 && r.top >= fig.top - 1 && r.bottom <= fig.bottom + 1
                    && r.left >= 0 && r.right <= innerWidth + 1,
@@ -225,7 +244,8 @@ def check_portrait_files(rep: Report) -> None:
 
 
 def check_portrait(rep: Report, browser, base: str) -> None:
-    for label, args, phone in (("desktop", DESKTOP, False), ("phone", PHONE, True),
+    wide = [(f"desktop {w}x{h}", {"viewport": {"width": w, "height": h}}, False) for w, h in WIDE]
+    for label, args, phone in (*wide, ("phone", PHONE, True),
                                ("phone at 3x", {**PHONE, "device_scale_factor": 3}, True)):
         ctx, page, _, _ = open_home(browser, args)
         page.goto(base + "/", wait_until="networkidle")
@@ -238,8 +258,15 @@ def check_portrait(rep: Report, browser, base: str) -> None:
         rep.check(f"Home, {label}: the portrait is the {'phone' if phone else 'desktop'} file",
                   ("phone" in p["src"]) == phone, p["src"])
         shows = in_photo(p["shows"], crop)
-        rep.check(f"Home, {label}: the whole face is in the frame", p["fit"] == "cover" and inside(FACE, shows) and p["inside"],
+        rep.check(f"Home, {label}: the whole face is in the frame",
+                  p["fit"] == "cover" and p["centred"] and inside(FACE, shows) and p["inside"],
                   f"shows {tuple(round(v, 3) for v in shows)} of the photograph, face {FACE}, {p['width']}x{p['height']} px")
+        # From 1280 wide. Below that the frame's least width for its height holds the portrait
+        # to about half the column, so that the crop stays clear of the face: a choice, not a gap.
+        if not phone and args["viewport"]["width"] >= 1280:
+            share = p["width"] * p["height"] / p["column"]
+            rep.check(f"Home, {label}: the portrait fills at least {FILLS:.0%} of the cobalt column", share >= FILLS,
+                      f"{p['width']}x{p['height']} px, {share:.0%} of the column")
         if phone:
             rep.check(f"Home, {label}: the portrait is small, not a screen-tall block",
                       p["height"] <= 0.2 * p["vh"] and p["width"] <= 0.4 * p["vw"], f"{p['width']}x{p['height']} px on {p['vw']}x{p['vh']}")
@@ -248,6 +275,59 @@ def check_portrait(rep: Report, browser, base: str) -> None:
             rep.check(f"control, {label}: the portrait is large, so the phone measure can tell the two apart",
                       p["height"] > 0.2 * p["vh"], f"{p['width']}x{p['height']} px on {p['vw']}x{p['vh']}")
         ctx.close()
+
+
+# The cover at the top of the page, before any scrolling: where the headline starts, and
+# whether the line under it and each button is whole on the screen.
+COVER = """() => {
+  const h = document.querySelector('.cover h1'), deck = document.querySelector('.cover .deck');
+  const btns = [...document.querySelectorAll('.cover .btn-row .btn')];
+  if (!h || !deck || btns.length !== 3) return null;
+  const text = document.createRange();
+  text.selectNodeContents(h);
+  const t = text.getBoundingClientRect(), head = document.querySelector('.site-header nav').getBoundingClientRect();
+  const whole = e => { const r = e.getBoundingClientRect();
+    return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.height > 0; };
+  return { top: Math.round(t.top), underHeader: t.top >= head.bottom, scrolled: scrollY,
+           whole: whole(deck) && btns.every(whole) && t.bottom <= innerHeight,
+           buttonsEnd: Math.round(Math.max(...btns.map(b => b.getBoundingClientRect().bottom))),
+           lines: Math.round(t.height / parseFloat(getComputedStyle(h).lineHeight)), vh: innerHeight }; }"""
+
+
+def check_cover(rep: Report, browser, base: str) -> None:
+    def cover_at(w: int, h: int, css: str = "") -> dict | None:
+        ctx, page, _, _ = open_home(browser, {"viewport": {"width": w, "height": h}})
+        page.goto(base + "/", wait_until="networkidle")
+        page.evaluate("() => document.fonts.ready.then(() => true)")
+        if css:
+            page.add_style_tag(content=css)
+        seen = page.evaluate(COVER)
+        clipped = page.evaluate(CLIPPED)
+        ctx.close()
+        return seen and {**seen, "clipped": clipped}
+
+    for w, h in dict.fromkeys((*LAPTOP, *WIDE)):
+        c = cover_at(w, h)
+        if c is None:
+            rep.check(f"Home, {w}x{h}: a cover with a headline, a line under it and three buttons", False, "not found")
+            continue
+        rep.check(f"Home, {w}x{h}: the headline, the line under it and the three buttons show without scrolling",
+                  c["whole"] and c["scrolled"] == 0 and c["underHeader"],
+                  f"buttons end at {c['buttonsEnd']} of {c['vh']} px, headline from {c['top']} px")
+        rep.check(f"Home, {w}x{h}: the headline starts in the top quarter of the screen",
+                  c["top"] <= TOP_QUARTER * c["vh"], f"{c['top']} px of {c['vh']}, {c['lines']} lines")
+        rep.check(f"Home, {w}x{h}: no type is clipped or off screen", not c["clipped"], "; ".join(c["clipped"][:3]))
+        if (w, h) == LAPTOP[0]:
+            rep.check(f"Home, {w}x{h}: the buttons end at least {BARS} px above the bottom, room for a browser's own bars",
+                      c["buttonsEnd"] <= c["vh"] - BARS, f"buttons end at {c['buttonsEnd']} of {c['vh']} px")
+    # Controls. On a screen too short for any layout to fit, the first measure says so. With
+    # the headline pushed to the foot of the cover, as it was until 2026-12-07, the second does.
+    short = cover_at(1366, 300)
+    rep.check("control, 1366x300: on a screen too short to hold them, the buttons are reported as not showing",
+              short is not None and not short["whole"], str(short and short["buttonsEnd"]))
+    low = cover_at(*LAPTOP[0], css=".cover-main::before { flex-grow: 50 !important; }")
+    rep.check("control: a headline pushed to the foot of the cover is reported as starting below the top quarter",
+              low is not None and low["top"] > TOP_QUARTER * low["vh"], str(low and low["top"]))
 
 
 def check_header(rep: Report, browser, base: str) -> None:
@@ -324,12 +404,19 @@ def check_header(rep: Report, browser, base: str) -> None:
         ctx.close()
 
 
-# On a wide screen a picture tile's caption is a panel over the picture's lower left. That
-# suits the Quote Engine, whose pergola stands clear of it. It does not suit these two: a
-# chart must never be cropped or covered, and the apartment fills its frame, so the panel
-# cut into the building (seen on the first desktop screenshot of 2026-12-06). The list is a
-# design decision made by looking at the pictures, not something read off the page.
-WHOLE_AT_EVERY_WIDTH = {"Apartment Walkthrough Studio", "Construction Forecast"}
+# Each number tile: how far its text is from its number, and how much of its height holds
+# nothing. A tile lays the two out one under the other, or side by side in a band.
+STAT_PROBE = """() => [...document.querySelectorAll('.tile-num')].map(t => {
+  const n = t.querySelector('.n'), block = t.querySelector('div'), cs = getComputedStyle(t);
+  const ink = document.createRange();
+  ink.selectNodeContents(n);
+  const a = ink.getBoundingClientRect(), b = block.querySelector('p').getBoundingClientRect();
+  const box = t.getBoundingClientRect(), last = block.querySelector('a').getBoundingClientRect();
+  const room = box.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const beside = b.left >= a.right - 1;
+  const used = beside ? Math.max(a.bottom, last.bottom) - Math.min(a.top, b.top) : last.bottom - a.top;
+  return { n: n.textContent.replace(/[ \\n]+/g, ' ').trim(), beside, height: Math.round(box.height),
+           apart: Math.round(beside ? b.left - a.right : b.top - a.bottom), unused: Math.round(room - used) }; })"""
 
 
 def check_tiles(rep: Report, browser, base: str, label: str, ctx_args: dict, phone: bool) -> None:
@@ -353,9 +440,8 @@ def check_tiles(rep: Report, browser, base: str, label: str, ctx_args: dict, pho
         rep.check(f"Home, {label}, {t['name']}: a local picture that loads, with alt text and what it is",
                   (t["src"] or "").startswith("/assets/home/") and t["src"].endswith(".webp") and t["loaded"]
                   and bool(t["alt"]) and bool(t["what"]), str({k: t[k] for k in ("src", "alt", "loaded")}))
-        if phone or t["name"] in WHOLE_AT_EVERY_WIDTH:
-            rep.check(f"Home, {label}, {t['name']}: the caption is below the picture and nothing covers the picture",
-                      t["capBelow"] and t["clear"], f"caption below {t['capBelow']}, picture clear {t['clear']}")
+        rep.check(f"Home, {label}, {t['name']}: the caption is below the picture and nothing covers the picture",
+                  t["capBelow"] and t["clear"], f"caption below {t['capBelow']}, picture clear {t['clear']}")
         if t["chart"]:
             rep.check(f"Home, {label}, {t['name']}: the whole chart shows, nothing cropped",
                       t["fit"] == "contain" or abs(t["ratio"] - t["natural"]) < 0.02,
@@ -365,10 +451,13 @@ def check_tiles(rep: Report, browser, base: str, label: str, ctx_args: dict, pho
     rep.check(f"Home, {label}: the chart tile's ground is the colour recorded behind the chart when it was shot",
               ground.lower() == shot.lower(), f"tile {ground}, shot record {shot}")
     if not phone:
-        # Control for the phone rows: on a wide screen the caption does sit over the picture.
-        over = [t["name"] for t in tiles if not t["capBelow"] and not t["clear"]]
-        rep.check("control, desktop: the probe sees a caption over its picture, on the one tile the design puts one",
-                  over == ["3D Quote Engine"], str(over))
+        # Control: a caption card pulled up over the first picture, as the Quote Engine's
+        # was until 2026-12-07, is seen by the same probe, on that tile and no other.
+        card = page.add_style_tag(content=".tile-img:first-child .cap { margin-top: -90px; position: relative; "
+                                          "width: 60%; background: #fff; }")
+        over = [t["name"] for t in page.evaluate(TILE_PROBE) if not t["capBelow"] and not t["clear"]]
+        card.evaluate("s => s.remove()")
+        rep.check("control, desktop: the probe sees a caption card laid over a picture", over == ["3D Quote Engine"], str(over))
     stats = page.eval_on_selector_all(".tile-num", """ts => ts.map(t => ({ n: t.querySelector('.n').textContent.replace(/\\s+/g, ' ').trim(),
         href: t.querySelector('a').getAttribute('href'), small: t.querySelector('div p').textContent.trim(),
         shown: t.getBoundingClientRect().height > 0 }))""")
@@ -390,6 +479,52 @@ def check_tiles(rep: Report, browser, base: str, label: str, ctx_args: dict, pho
     rep.check(f"Home, {label}: no demo code, model, 3D library or frame loads", code == [] and page.evaluate(
         "() => !document.querySelector('iframe, canvas, script[type=module], script[type=importmap]')"), str(code[:3]))
     rep.check(f"Home, {label}: no console errors", not errors, str(errors[:3]))
+    ctx.close()
+
+
+def check_tile_layout(rep: Report, browser, base: str) -> None:
+    """The desktop layout at each width: captions under their pictures, each number with its
+    text close by and no tile mostly empty, nothing clipped, nothing wider than the page."""
+    for w, h in WIDE:
+        ctx, page, _, _ = open_home(browser, {"viewport": {"width": w, "height": h}})
+        page.goto(base + "/", wait_until="networkidle")
+        page.evaluate("() => document.fonts.ready.then(() => true)")
+        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+        page.wait_for_timeout(400)
+        page.wait_for_load_state("networkidle")
+        pictures = page.evaluate(TILE_PROBE)
+        covered = [t["name"] for t in pictures if not (t["capBelow"] and t["clear"])]
+        rep.check(f"Home, {w}px wide: every picture's caption is below it and nothing covers a picture",
+                  len(pictures) == 3 and not covered, str(covered))
+        stats = page.evaluate(STAT_PROBE)
+        far = [f"{s['n']}: {s['apart']} px" for s in stats if s["apart"] > NEAR]
+        rep.check(f"Home, {w}px wide: each number's text is within {NEAR} px of the number", len(stats) == 3 and not far,
+                  "; ".join(far) or str([s["apart"] for s in stats]))
+        empty = [f"{s['n']}: {s['unused']} of {s['height']} px" for s in stats if s["unused"] > UNUSED * s["height"]]
+        rep.check(f"Home, {w}px wide: no number tile is more than {UNUSED:.0%} empty", len(stats) == 3 and not empty,
+                  "; ".join(empty) or str([(s["unused"], s["height"]) for s in stats]))
+        page.evaluate("window.scrollTo(0, document.getElementById('work').offsetTop)")
+        clipped = page.evaluate(CLIPPED)
+        over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        rep.check(f"Home, {w}px wide: no type in the tiles is clipped, and the page is no wider than the screen",
+                  not clipped and over <= 1, "; ".join(clipped[:3]) or f"{over} px over")
+        ctx.close()
+    # Controls. The tile as it was until 2026-12-07, stretched to its row with the number at
+    # the top and the text at the foot, fails the first measure. The same tall tile with the
+    # text moved up under the number, which only moves the hole to the foot, fails the second.
+    ctx, page, _, _ = open_home(browser, DESKTOP)
+    page.goto(base + "/", wait_until="networkidle")
+    tall = (".tile-num { min-height: 560px !important; flex-direction: column !important; justify-content: %s !important; }"
+            " .tile-num div { flex: none !important; }")
+    page.add_style_tag(content=tall % "space-between")
+    old = page.evaluate(STAT_PROBE)
+    rep.check("control: a tall number tile with its text at the foot is caught as far from its number",
+              len(old) == 3 and all(s["apart"] > NEAR for s in old), str([(s["apart"], s["height"]) for s in old]))
+    page.add_style_tag(content=tall % "flex-start")
+    hole = page.evaluate(STAT_PROBE)
+    rep.check("control: the same tall tile with its text under the number is caught as mostly empty",
+              len(hole) == 3 and all(s["apart"] <= NEAR and s["unused"] > UNUSED * s["height"] for s in hole),
+              str([(s["apart"], s["unused"], s["height"]) for s in hole]))
     ctx.close()
 
 
@@ -540,8 +675,10 @@ def main() -> int:
         with sync_playwright() as p:
             browser = p.chromium.launch()
             check_portrait(rep, browser, base)
+            check_cover(rep, browser, base)
             check_header(rep, browser, base)
             check_tiles(rep, browser, base, "desktop", DESKTOP, phone=False)
+            check_tile_layout(rep, browser, base)
             check_tiles(rep, browser, base, "phone", PHONE, phone=True)
             check_now(rep, browser, base)
             check_role(rep, browser, base)
